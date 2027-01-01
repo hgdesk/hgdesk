@@ -8,7 +8,7 @@ import { dropDraft, getDrafts, update } from './drafts.js'
 import { equal, print } from './file.js'
 import { cleanName, saveNew, today } from './save.js'
 import PrintButton from '../인쇄/PrintButton.jsx'
-import PdfButton from '../PDF저장/PdfButton.jsx'
+import More from '../문서/More.jsx'
 import Where from '../문서/Where.jsx'
 
 // 엑셀이나 워드를 통째로 다시 저장할 때 함께 달라지는 것. 이때와 PDF 를 합쳤을 때는, 고치던 파일은 두고 새 파일로만 저장한다
@@ -21,6 +21,9 @@ export async function changes(d) {
   if (!buf || !d.target.was.includes(await print(buf))) return false // 없어졌거나 다른 곳에서 고친 파일은 덮지 않는다
   return desk('trip', { buf, ext: d.ext }, 60000).then((r) => r.loss, () => true)
 }
+
+// [취소]. 고치기 전(run 이 없으면)에는 자리만 비워 두어, 나타날 때 옆 단추들이 움직이지 않는다
+export const Undo = ({ run, off }) => <span className={run ? 'undo' : 'undo idle'}><i className="ln" /><button onClick={run || undefined} disabled={off || !run}>취소</button></span>
 
 // onCut = 페이지를 골라 새 파일로(없으면 버튼도 없음)
 // head = 있던 파일을 열었을 때 { page: 모아 둔 파일이면 보이는 쪽, name: 인쇄할 때 이름 }
@@ -147,11 +150,10 @@ export default function DraftBar({ draft, path, viewer, head, wait, to, onCut, o
   return (
     <>
       <Where dirs={path} name={draft.saved?.name} as={draft.sub || draft.title} ext={draft.ext} page={head?.page} />
-      {(!draft.saved || draft.dirty) && <button onClick={discard} disabled={busy || wait}>취소</button>}
       {children}
       <PrintButton run={hwp ? undefined : (ready) => viewer.current.print(ready)} load={bytes} />
-      {hwp && draft.saved && to && <PdfButton load={bytes} to={to} />}
-      {onCut && <button onClick={onCut} disabled={busy || wait}>페이지 골라 새 파일로</button>}
+      <More pdf={hwp && draft.saved && to ? { load: bytes, to } : undefined} cut={onCut && { run: onCut, off: busy || wait }} />
+      <Undo run={!draft.saved || draft.dirty ? discard : null} off={busy || wait} />
       <button className="primary" onClick={press} disabled={busy || wait}>저장</button>
       {ask && (
         <Dialog title="저장" onClose={() => setAsk(false)} busy={busy} onSubmit={() => save(cleanName(name), other, risky(draft))}

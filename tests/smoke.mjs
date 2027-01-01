@@ -79,9 +79,9 @@ for (let i = 0; i < 4; i++) {
   await page.waitForTimeout(200)
   names.push(`${await text('.list h2')} ${await page.locator('.list details').count()}`)
   await shot('5_목록' + i)
-  if (i === 0) ok('작년 이맘때는 펼쳐 있음', await page.locator('.list details:not([open])').count() === 0 && await page.locator('.list .row').count() > 0)
+  if (i === 0) ok('시기별은 펼쳐 있음', await page.locator('.list details:not([open])').count() === 0 && await page.locator('.list .row').count() > 0)
 }
-ok('넘기는 목록 네 가지', names.every((n) => !n.endsWith(' 0')) && names[0].startsWith('작년 이맘때') && names[3].startsWith('자주 쓴 것'), names.join(', '))
+ok('넘기는 목록 네 가지', names.every((n) => !n.endsWith(' 0')) && names[0].startsWith('시기별') && names[3].startsWith('자주 쓴 것'), names.join(', '))
 await next.click()
 ok('한 바퀴 돌면 문서', (await text('.list h2')) === '최근 쓴 것')
 await page.getByRole('button', { name: '양식별' }).click()

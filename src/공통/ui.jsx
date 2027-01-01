@@ -6,6 +6,7 @@ const PIC = Object.fromEntries(Object.entries(import.meta.glob('./그림/*.png',
 const PATH = {
   left: 'M12 4l-6 6 6 6',
   right: 'M7.5 5l5 5-5 5',
+  down: 'M5 7.5l5 5 5-5',
 }
 export function Icon({ name, size = PIC[name] ? 24 : 20, label }) {
   if (PIC[name]) return <img src={PIC[name]} width={size} height={size} className={name} alt={label || ''} draggable={false} />

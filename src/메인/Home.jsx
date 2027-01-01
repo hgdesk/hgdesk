@@ -12,15 +12,15 @@ const STEPS = [
 const TEAM = [0, 3, 6].map((i) => DESKS[i]).map((d) => `<svg viewBox="0 ${-UP} ${d.w} ${H}">${d.svg}</svg>`).join('')
 
 const DOES = [
-  ['pages', '문서 찾기', '파일 이름과 본문에 있는 글로 찾습니다'],
-  ['page', '한글', '열어서 바로 고치고 PDF로도 저장합니다'],
-  ['sheet', '엑셀', '수식과 서식, 차트를 고칩니다'],
-  ['word', '워드', '열어서 바로 고칩니다. 옛 doc도 엽니다'],
-  ['pdf', 'PDF', '글자를 고치고 메모와 도장을 넣습니다'],
-  ['text', 'md', '글을 쓰면서 모양을 바로 봅니다'],
-  ['newPage', '새 문서', '빈 문서나 정부 서식으로 시작합니다'],
-  ['mail', '메일', '네이버, 다음, 지메일에 첨부합니다'],
-  ['bin', '이력과 휴지통', '고친 문서와 지운 파일을 되돌립니다'],
+  ['pages', '문서 찾기', '파일 이름을 몰라도 본문에 있는 낱말로 찾습니다'],
+  ['page', '한글(hwp, hwpx)', '문서를 바로 고치고 PDF로도 저장합니다'],
+  ['sheet', '엑셀(xls, xlsx)', '수식, 서식, 차트를 고칩니다'],
+  ['word', '워드(doc, docx)', '글과 표를 고칠 수 있습니다'],
+  ['pdf', 'PDF', '쪽을 정리하고 글자를 고칩니다. 형광펜, 메모, 도장도 넣습니다'],
+  ['text', 'md', '왼쪽에 글을 쓰면 오른쪽에 완성된 모양이 보입니다'],
+  ['newPage', '새 문서', '빈 문서나 정부 서식 38개 중에서 골라 시작합니다'],
+  ['mail', '메일', '지금 보는 문서를 네이버, 다음, 지메일에 바로 첨부합니다'],
+  ['bin', '이력과 휴지통', '문서를 고치기 전으로 되돌리고 지운 파일을 되살립니다'],
 ]
 
 export default function Home() {
@@ -28,9 +28,9 @@ export default function Home() {
     <main className="home">
       <div>
         <h1>{APP_NAME}<small className="beta">시험판</small></h1>
-        <p>내 폴더에 있는 한글, 엑셀, 워드, PDF, md 문서를 한곳에서 찾고 고칩니다. 문서에 초대해 함께 작성하세요.<br />문서는 폴더에 그대로 있습니다. 시험판이니 중요한 문서는 사본을 따로 두고 쓰세요.</p>
+        <p>내 폴더에 있는 한글(hwp, hwpx), 엑셀(xls, xlsx), 워드(doc, docx), PDF, md 문서를 한곳에서 찾고 고칩니다.<br />문서에 초대해 함께 작성하세요. 시험판이니 중요한 문서는 사본을 따로 두고 쓰세요.</p>
         <section className="team">
-          <div><h2>공동작업</h2><p>한글, 엑셀, 워드 문서를 다섯 명까지 실시간으로 함께 고치고 대화합니다.<br />문서와 대화는 잠가서 인터넷에 맡깁니다.</p></div>
+          <div><h2>공동작업</h2><p>한글(hwp, hwpx), 엑셀(xlsx), 워드(docx) 문서를 다섯 명까지 실시간으로 함께 고치고 대화합니다.</p></div>
           <div className="desks" aria-hidden="true" dangerouslySetInnerHTML={{ __html: TEAM }} />
           <ol>{STEPS.map(([name, text]) => <li key={name}><h3>{name}</h3><p>{text}</p></li>)}</ol>
         </section>

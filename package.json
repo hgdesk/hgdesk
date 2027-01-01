@@ -15,7 +15,7 @@
     "test:share-word": "node tests/shareWord.mjs 1 && node tests/shareWord.mjs 2 && node tests/shareWord.mjs 3 && node tests/shareWord.mjs 4 && node tests/shareWord.mjs 5 && node tests/shareWord.mjs 6 && node tests/shareWord.mjs 7",
     "test:room": "node --test tests/room.test.mjs",
     "test:word": "node tests/word.mjs 1 && node tests/word.mjs 2 && node tests/word.mjs 3",
-    "test:word-edit": "node tests/wordEdit.mjs 1 && node tests/wordEdit.mjs 2 && node tests/wordEdit.mjs 3 && node tests/wordEdit.mjs 4 && node tests/wordEdit.mjs 5 && node tests/wordEdit.mjs 6",
+    "test:word-edit": "node tests/wordEdit.mjs 1 && node tests/wordEdit.mjs 2 && node tests/wordEdit.mjs 3 && node tests/wordEdit.mjs 4 && node tests/wordEdit.mjs 5 && node tests/wordEdit.mjs 6 && node tests/wordEdit.mjs 7",
     "test:read": "node --test tests/read.test.mjs tests/word.test.mjs tests/excel.test.mjs tests/settle.test.mjs tests/wordSettle.test.mjs tests/md.test.mjs tests/pdf.test.mjs",
     "test:mail": "node tests/mail.mjs && node tests/extension.mjs 1 && node tests/extension.mjs 2 && node tests/extension.mjs 3",
     "test:hwppdf": "node tests/hwppdf.mjs",

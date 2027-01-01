@@ -6,7 +6,9 @@ import { desk } from '../새로쓰기/desk.js'
 import { equal } from '../새로쓰기/file.js'
 import { useKeep } from '../새로쓰기/useKeep.js'
 import PdfMark from './PdfMark.jsx'
+import PdfTabs from './PdfTabs.jsx'
 import PdfText from './PdfText.jsx'
+import PdfView from './PdfView.jsx'
 
 const WIDE = 170 // 작은 그림의 긴 쪽
 const LIMIT = 120000 // 쪽이 많은 PDF
@@ -61,7 +63,7 @@ function Thumb({ page: { s, i, r }, get, mine, shot }) {
   return <span className="pic" ref={box} />
 }
 
-// tab = pages(쪽 수정)·text(글자 수정)·mark(표시). onPick(파일들, 쪽들, { texts, marks, cut, pics }) = 고른 쪽으로 새 문서를 만든다. 원래 PDF 는 그대로
+// tab = pages(쪽 수정)·text(글자 수정)·mark(표시)·view(고친 대로 보기). onTab(탭, 고친 것이 있나). onPick(파일들, 쪽들, { texts, marks, cut, pics }) = 고른 쪽으로 새 문서를 만든다. 원래 PDF 는 그대로
 export default function PdfEdit({ draft, tick, tab, onTab, onPick, ref }) {
   const built = useRef(NONE) // 마지막에 만든 것
   const finish = async (d) => {
@@ -254,11 +256,10 @@ export default function PdfEdit({ draft, tick, tab, onTab, onPick, ref }) {
       setTo(-1)
     },
   }
-  const tabs = (
-    <span className="tabs" role="tablist">
-      {[['pages', '쪽 수정'], ['text', '글자 수정'], ['mark', '표시']].map(([k, name]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => onTab(k)}>{name}</button>)}
-    </span>
-  )
+  // 보기로 갈 때는 방금 고친 것까지 담아 본다
+  const go = async (k) => onTab(k, k === 'view' && await ref.current.flush(id).then((d) => d.dirty || !d.saved, () => true))
+  const tabs = <PdfTabs tab={tab} onTab={go} />
+  if (tab === 'view') return <PdfView doc={{ file: { key: id, mtime: 0, h: { getFile: async () => new Blob([(await ref.current.flush(id)).bytes]) } } }} tick={0} find={NONE} tabs={tabs} />
   if (tab === 'mark') return <div className="pdf-edit" onKeyDown={keys}><PdfMark key={id} tabs={tabs} v={v} shot={shot} edit={mark} undo={undo} /></div>
   return (
     <div className="pdf-edit" onKeyDown={keys}>

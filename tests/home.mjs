@@ -164,7 +164,7 @@ if (PART === '2') {
   if (process.env.EXCEL) {
     await each('01 지출결의서.xlsx', ready, async () => { const b = await page.locator('.work').boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height * 0.7); await page.keyboard.type('777', { delay: 40 }) }, async () => btn('취소').isVisible())
   }
-  if (process.env.PDF) await each('긴 보고서.pdf', () => btn('쪽 수정').waitFor({ timeout: 20000 }).then(() => page.waitForTimeout(800)))
+  if (process.env.PDF) await each('긴 보고서.pdf', () => page.getByRole('tab', { name: '쪽 수정', exact: true }).waitFor({ timeout: 20000 }).then(() => page.waitForTimeout(800)))
 
   // 메인 화면에서 폴더를 더해도 메인 화면 그대로
   for (let i = 0; i < 60; i++) await put(`글 ${i}.md`, Buffer.from(`# 글 ${i}`).toString('base64'), '다른 문서')

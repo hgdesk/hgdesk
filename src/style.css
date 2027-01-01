@@ -22,8 +22,7 @@ mark{background:var(--mark);color:inherit;border-radius:2px}
 progress{height:10px;accent-color:var(--blue)}
 
 /* 자리: 위 줄 / 폴더·목록 + 문서 */
-.app{height:100%;display:grid;grid-template:"find bar" 64px "dirs work" minmax(0,2fr) "list work" minmax(0,3fr)/minmax(300px,24%) minmax(0,1fr)}
-.app.tabbed{grid-template:"find bar" 64px "sides work" auto "dirs work" minmax(0,2fr) "list work" minmax(0,3fr)/minmax(300px,24%) minmax(0,1fr)}
+.app{height:100%;display:grid;grid-template:"find bar" 64px "sides work" auto "dirs work" minmax(0,2fr) "list work" minmax(0,3fr)/minmax(300px,24%) minmax(0,1fr)}
 .side{display:contents}
 .find,.sides,.dirs,.list,.room{border-right:1px solid var(--line)}
 .find,.bar{border-bottom:1px solid var(--line)}
@@ -31,7 +30,15 @@ progress{height:10px;accent-color:var(--blue)}
 .find b{font-size:19px;color:var(--navy)}
 .find input{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;padding:7px 12px}
 .find input::placeholder{color:#686E75}
-.bar{grid-area:bar;min-width:0;padding:0 16px 0 20px;display:flex;align-items:center;gap:8px;position:relative}
+.bar{grid-area:bar;min-width:0;padding:0 8px 0 20px;display:flex;align-items:center;gap:2px;position:relative}
+.bar>button,.bar>span>button{padding:7px 11px;border-color:transparent}
+.bar>.primary{margin:0 4px;padding:7px 18px}
+.bar .ln{flex:none;width:1px;height:22px;margin:0 8px;background:var(--line)}
+.bar .undo{display:flex;align-items:center;gap:2px}
+.bar .undo.idle{visibility:hidden}
+.bar .more{display:flex;align-items:center;gap:4px}
+.bar .more svg{color:var(--muted)}
+.bar .more[aria-expanded=true]{background:var(--blue-tint)}
 .ttl{flex:1;min-width:0;display:flex;align-items:center;gap:18px;font-size:17px;font-weight:400;line-height:1.5;white-space:nowrap}
 .ttl>span{min-width:0;display:flex;align-items:center;gap:7px}
 .ttl img{flex:none}
@@ -40,9 +47,6 @@ progress{height:10px;accent-color:var(--blue)}
 .ttl .in>span,.ttl b{overflow:hidden;text-overflow:ellipsis}
 .ttl .when{flex:none;font-size:16px;color:var(--muted)}
 .head{flex:none;height:48px;padding:0 16px;display:flex;align-items:center}
-.dirs .head{justify-content:space-between}
-.dirs .head>div{display:flex;gap:6px}
-.dirs .head button{display:flex;align-items:center;gap:6px;padding:4px 10px}
 .head h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .scroll{flex:1;min-height:0;overflow:auto;padding:0 8px 12px}
 
@@ -56,6 +60,9 @@ progress{height:10px;accent-color:var(--blue)}
 .d .x[aria-expanded=true] svg{transform:rotate(90deg)}
 .d .n{flex:1;min-width:0;display:flex;align-items:center;gap:7px;padding:5px 8px 5px 0;text-align:left}
 .d .n img{flex:none}
+.dirs .scroll{padding-top:6px}
+.d .n i{flex:none;width:24px;font-size:21px;font-style:normal;line-height:1;text-align:center}
+.d.add .n{color:var(--blue)}
 .d .n span:first-of-type{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .d .c,.folds .c{color:var(--muted)}
 /* 이름 곁에 빼기 그림이 있어도 줄 어디를 눌러도 폴더가 골라진다 */
@@ -66,8 +73,8 @@ progress{height:10px;accent-color:var(--blue)}
 .d.top>.c{flex:none;margin-left:auto;padding:0 8px}
 .d .out{flex:none;padding:5px;display:grid}
 .d .out:hover{background:#FCE8E6}
-.foot{flex:none;display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-top:1px solid var(--line)}
-.foot button{flex:1;padding:6px 8px}
+.foot{flex:none;padding:4px 10px;border-top:1px solid var(--line)}
+.foot button{width:100%;padding:3px 8px;border-color:transparent}
 .reading{flex:none;padding:6px 16px 8px;color:var(--muted);font-size:14px}
 .reading progress{display:block;width:100%}
 .folds{position:absolute;z-index:8;left:10px;top:calc(100% - 4px);width:380px;max-height:44vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgb(20 40 70/.2);padding:10px}
@@ -163,6 +170,7 @@ summary span{flex:none;margin-left:auto;font-weight:400;color:var(--muted)}
 .home .links{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:28px}
 .home a{color:var(--muted);font-size:14px}
 .home li img{flex:none;margin-top:2px}
+.home ul p{text-wrap:balance}
 
 /* md 보기와 고치기. 인쇄도 .md 로 시작하는 모양을 쓴다 */
 .md-view,.md-edit{position:absolute;inset:0;background:#fff}
@@ -296,8 +304,8 @@ summary span{flex:none;margin-left:auto;font-weight:400;color:var(--muted)}
 .dlg .cards .pic{width:270px;height:382px}
 .dlg .cards img{display:block;max-width:270px;max-height:382px;background:#fff;box-shadow:0 1px 4px rgb(20 40 70/.3)}
 .dlg .cards button[aria-pressed=true] .no{background:var(--blue);color:#fff;border-radius:10px;padding:0 10px}
-.kinds{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.kinds button{display:grid;justify-items:center;gap:10px;padding:24px 12px;border-radius:12px}
+.kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.kinds button{display:grid;justify-items:center;gap:10px;padding:24px 8px;border-radius:12px}
 .kinds button:hover{background:var(--blue-tint);border-color:var(--blue)}
 .tipped{position:relative;display:inline-flex}
 .f>.tipped{flex:1;min-width:0}
@@ -336,8 +344,17 @@ summary span{flex:none;margin-left:auto;font-weight:400;color:var(--muted)}
 .sides [role=tab]:hover{color:var(--ink)}
 .sides [aria-selected=true]{border-color:var(--blue);color:var(--blue);font-weight:700}
 .sides>button{padding:3px 10px;font-size:14px}
-.tabbed .dirs .head>div{flex:1}
-.tabbed .dirs .head>div>*{flex:1;justify-content:center}
+.make{display:flex;gap:2px;margin:0 -8px 3px 0}
+.make>button{display:flex;align-items:center;gap:6px;padding:4px 9px;border-color:transparent}
+/* 왼쪽 칸이 좁으면 그림을 빼고 이름만 둔다 */
+@media(max-width:1660px){
+  .sides{padding:4px 10px 0 12px}
+  .sides [role=tab]{position:relative;padding:8px 10px 9px}
+  .sides .fresh{position:absolute;top:-3px;right:-10px;margin:0}
+  .make{margin-right:-4px}
+  .make>button{padding:4px 7px}
+  .make img{display:none}
+}
 .fresh{display:inline-block;min-width:22px;margin-left:6px;padding:0 6px;border-radius:11px;background:var(--red);color:#fff;font-size:14px;font-style:normal;font-weight:600;line-height:22px;text-align:center}
 .room{grid-column:1;grid-row:3/5;min-width:0;min-height:0;display:flex;flex-direction:column}
 .room>.none{padding:16px}

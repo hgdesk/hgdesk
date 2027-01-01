@@ -60,10 +60,15 @@ export async function onSure(fn, p = page) {
   await p.addInitScript(watch)
   await p.evaluate(watch)
 }
+// [더 보기] 안의 것을 누른다
+export async function more(name, p = page) {
+  await p.getByRole('button', { name: '더 보기', exact: true }).click()
+  await p.getByRole('menuitem', { name, exact: true }).click()
+}
 // [페이지 골라 새 파일로]: 그 페이지들(1부터, 없으면 제목 줄에 적힌 페이지)을 골라 연다
 export async function cut(p = page, ...some) {
   if (!some.length) some = [+((await p.locator('.ttl').getAttribute('title')).match(/, (\d+)페이지$/)?.[1] || 1)]
-  await p.getByRole('button', { name: '페이지 골라 새 파일로', exact: true }).click()
+  await more('페이지 골라 새 파일로', p)
   for (const n of some) {
     const b = p.locator('.dlg').getByRole('button', { name: `${n}페이지`, exact: true })
     if (await b.getAttribute('aria-pressed') !== 'true') await b.click()

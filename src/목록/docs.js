@@ -96,7 +96,7 @@ const one = (c) => {
 export const finder = (ws) => new RegExp('(' + ws.map((w) => [...w].map(one).join('[\\s,]*')).join('|') + ')', 'i')
 
 // 화살표로 넘기는 목록의 묶음 [{ key, name, docs, note? }]
-export const VIEWS = ['작년 이맘때', '양식별', '업체별', '자주 쓴 것']
+export const VIEWS = ['시기별', '양식별', '업체별', '자주 쓴 것']
 export function groupsOf(view, docs, today) {
   if (view === 0) {
     const y = today.getFullYear()

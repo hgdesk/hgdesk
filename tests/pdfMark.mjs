@@ -50,7 +50,7 @@ const pick = async (name) => {
   throw new Error(name + ' 없음')
 }
 const sheet = (n) => page.locator(`.sheet1[aria-label="${n}쪽"]`)
-const start = async () => { await btn('표시').click(); await page.locator('.sheet1[aria-busy=false]').first().waitFor({ timeout: 30000 }); await page.waitForTimeout(300) }
+const start = async () => { await page.getByRole('tab', { name: '표시', exact: true }).click(); await page.locator('.sheet1[aria-busy=false]').first().waitFor({ timeout: 30000 }); await page.waitForTimeout(300) }
 const toast = () => page.locator('.toast').innerText()
 const save = async () => { await page.keyboard.press('Control+s'); await page.waitForFunction(() => /저장했습니다|못했습니다|않았습니다/.test(document.querySelector('.toast')?.textContent), null, { timeout: 20000 }); await page.waitForTimeout(500) }
 // 글 조각을 끌어 고른다

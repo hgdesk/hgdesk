@@ -78,7 +78,7 @@ ok('두 번 눌러도 하나, 안에 또 만듦', added(d1, d2).join() === '회�
 
 // 새 문서를 그 폴더에 저장
 await btn('새 문서').click()
-await btn('한글 문서').click()
+await btn('한글 문서(hwpx)').click()
 await editable()
 await btn('저장').click()
 await page.locator('.dlg input').first().waitFor()

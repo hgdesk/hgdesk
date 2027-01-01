@@ -2,10 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { sure } from '../공통/Dialog.jsx'
 import { Icon, toast } from '../공통/ui.jsx'
-import NewFolder from './NewFolder.jsx'
 import { addFolder, dropFolder } from './store.js'
 import { GOV, isGov } from '../정부서식/gov.js'
-import { SHARE } from '../config.js'
 
 export async function pickFolder() {
   let h
@@ -73,17 +71,17 @@ function Node({ t, depth, dir, open, onOpen, onPick, onMenu, unit }) {
   )
 }
 
-export default function Folders({ folders, docs, dirs, gov, bad, scan, dir, onPick, onMenu, unit, trash, onTrash, children }) {
+export default function Folders({ folders, docs, dirs, gov, bad, scan, dir, onPick, onMenu, unit, trash, onTrash }) {
   const [open, setOpen] = useState({})
   const [show, setShow] = useState(false)
   const pop = useRef(null)
   const btn = useRef(null)
   const top = useMemo(() => tree(folders, docs, dirs), [folders, docs, dirs])
-  // 만든 폴더를 고르고, 거기까지 펼친다
-  const made = (key, name) => {
-    const up = key.split('/').slice(0, -1).map((_, i, a) => [a.slice(0, i + 1).join('/'), true])
-    setOpen({ ...open, ...Object.fromEntries(up) })
-    onPick(key, name, true)
+  // 고른 폴더가 바뀌면(새로 만든 폴더도) 거기까지 펼친다
+  const [at, setAt] = useState(dir)
+  if (at !== dir) {
+    setAt(dir)
+    setOpen({ ...open, ...Object.fromEntries(dir.split('/').slice(0, -1).map((_, i, a) => [a.slice(0, i + 1).join('/'), true])) })
   }
 
   useEffect(() => {
@@ -103,7 +101,6 @@ export default function Folders({ folders, docs, dirs, gov, bad, scan, dir, onPi
 
   return (
     <nav className="dirs" aria-label="폴더">
-      <div className="head">{!SHARE && <h2>폴더</h2>}<div>{children}{folders.length > 0 && <NewFolder folders={folders} at={isGov(dir) ? '' : dir} onMade={made} />}</div></div>
       <div className="scroll">
         <ul>
           {folders.length > 0 && <li><div className={'d' + (dir ? '' : ' on')}><span className="x" />
@@ -114,15 +111,13 @@ export default function Folders({ folders, docs, dirs, gov, bad, scan, dir, onPi
           {folders.length > 0 && <li><div className="d"><span className="x" />
             <button className="n" onClick={onTrash}><Icon name="bin" /><span>휴지통</span><span className="c num">{trash}파일</span></button>
           </div></li>}
+          <li><div className="d add"><span className="x" /><button className="n" onClick={pickFolder}><i>+</i><span>폴더 추가</span></button></div></li>
         </ul>
       </div>
       {scan?.step === 'read' && (
         <div className="reading num"><progress max={scan.all} value={scan.done} aria-label="읽는 중" />파일 {scan.all}개 중 {scan.done}개 읽음</div>
       )}
-      <div className="foot">
-        <button onClick={pickFolder}>+ 폴더 추가</button>
-        {bad.length > 0 && <button ref={btn} aria-expanded={show} onClick={() => setShow(!show)}>못 읽은 파일 {bad.length}개</button>}
-      </div>
+      {bad.length > 0 && <div className="foot"><button ref={btn} aria-expanded={show} onClick={() => setShow(!show)}>못 읽은 파일 {bad.length}개</button></div>}
       {show && bad.length > 0 && (
         <div className="folds" ref={pop}>
           <ul>{bad.map((b) => <li key={b.key} title={b.path.join(' / ')}><span>{b.name}</span><span className="c">{b.why}</span></li>)}</ul>

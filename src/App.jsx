@@ -5,6 +5,7 @@ import { Sure, sure } from './공통/Dialog.jsx'
 import Menu from './공통/Menu.jsx'
 import { Toast, toast } from './공통/ui.jsx'
 import Folders, { pickFolder } from './폴더/Folders.jsx'
+import NewFolder from './폴더/NewFolder.jsx'
 import Start from './폴더/Start.jsx'
 import { addFolder, allowWrite, getState, rescanLater, scan, start, subscribe } from './폴더/store.js'
 import { bare, canEdit, isExcel, isHwp, isMd, isOldExcel, isOldWord, isPdf, isWord } from './공통/kind.js'
@@ -22,17 +23,18 @@ import ExcelView from './문서/ExcelView.jsx'
 import MdEdit from './문서/MdEdit.jsx'
 import MdView from './문서/MdView.jsx'
 import PdfEdit from './문서/PdfEdit.jsx'
+import PdfTabs from './문서/PdfTabs.jsx'
 import PdfView from './문서/PdfView.jsx'
 import WordEdit from './문서/WordEdit.jsx'
 import WordView from './문서/WordView.jsx'
+import More from './문서/More.jsx'
 import Images from './PDF/Images.jsx'
 import Viewer from './문서/Viewer.jsx'
 import Where from './문서/Where.jsx'
-import DraftBar from './새로쓰기/DraftBar.jsx'
+import DraftBar, { Undo } from './새로쓰기/DraftBar.jsx'
 import NewDoc from './새로쓰기/NewDoc.jsx'
 import Pages from './새로쓰기/Pages.jsx'
 import PrintButton from './인쇄/PrintButton.jsx'
-import PdfButton from './PDF저장/PdfButton.jsx'
 import { printMd, printPdf } from './인쇄/print.js'
 import { decode } from './마크다운/text.js'
 import { aim, blankDraft, dropDraft, editDraft, editing, getDrafts, govDraft, loadDrafts, modernDraft, pageDraft, pickDraft, subscribe as onDrafts } from './새로쓰기/drafts.js'
@@ -79,7 +81,7 @@ export default function App() {
   const wordEdit = useRef(null) // 워드 고치기
   const mdEdit = useRef(null) // md 고치기
   const pdfEdit = useRef(null) // PDF 고치기
-  const [pdfTab, setPdfTab] = useState('pages') // 쪽 수정(pages)·글자 수정(text)·표시(mark)
+  const [pdfTab, setPdfTab] = useState('pages') // 고치는 PDF 의 탭: 쪽 수정(pages)·글자 수정(text)·표시(mark)·고친 대로 보기(view)
   const [tick, setTick] = useState(0)
   const [showHist, setShowHist] = useState(false)
   const [only, setOnly] = useState('') // 고칠 수 없어 보기로만 여는 파일
@@ -317,7 +319,7 @@ export default function App() {
       toast('고른 페이지를 새 파일로 열지 못했습니다. 파일을 복사한 뒤 다른 페이지를 지워 주세요')
     }
   }
-  // PDF 의 [쪽 수정] [글자 수정] [표시]
+  // PDF 의 [쪽 수정] [글자 수정] [표시] 를 누르면 고칠 수 있게 연다
   const edit = async (x) => {
     if (making) return
     setMaking(true)
@@ -403,7 +405,7 @@ export default function App() {
   const head = fileDoc && { page: fileDoc.of > 1 ? fileDoc.pg + 1 : 0, name: fileDoc.of > 1 ? fileDoc.sub || fileDoc.title : '' }
   const again = drafts.find((d) => d.id === resume && d.id !== openId)
   return (
-    <>{first}<div className={SHARE ? 'app tabbed' : 'app'}>
+    <>{first}<div className="app">
       <header className="find">
         <b>{APP_NAME}</b>
         <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setView(0); setSide('dirs') }} aria-label="문서 찾기" placeholder="문서 찾기" />
@@ -428,11 +430,9 @@ export default function App() {
             <Where dirs={doc.path} name={doc.name} page={doc.of > 1 ? doc.pg + 1 : 0} />
             {mailButton}
             <PrintButton run={printer(bare(doc.name))} load={docBytes} />
-            {isHwp(doc.name) && <PdfButton load={docBytes} to={{ fid: doc.file.fid, dir: doc.file.dir }} />}
+            {isHwp(doc.name) && <More pdf={{ load: docBytes, to: { fid: doc.file.fid, dir: doc.file.dir } }} cut={opening && { off: true }} />}
             {pdf && <Images key={doc.id} doc={doc} root={st.folders.find((f) => f.id === doc.file.fid).handle} where={doc.path.join(' / ')} />}
-            {pdf && <button onClick={() => { setPdfTab('pages'); edit(doc) }} disabled={making}>쪽 수정</button>}
-            {pdf && <button onClick={() => { setPdfTab('text'); edit(doc) }} disabled={making}>글자 수정</button>}
-            {pdf && <button onClick={() => { setPdfTab('mark'); edit(doc) }} disabled={making}>표시</button>}
+            {opening ? <Undo /> : <i className="ln" />}
             {excel && isOldExcel(doc.name) && <button onClick={() => modern(doc)} disabled={making}>xlsx로 바꿔 수정</button>}
             {wordDoc && isOldWord(doc.name) && <button onClick={() => modern(doc)} disabled={making}>docx로 바꿔 수정</button>}
             {opening && <button className="primary" disabled>저장</button>}
@@ -441,18 +441,23 @@ export default function App() {
         {!old && (draft ? draft.saved : doc) && histButton}
         {!old && showing && <button onClick={close} disabled={making || share.busy}>닫기</button>}
       </header>
-      {SHARE && (
-        <div className="sides">
+      <div className="sides">
+        {SHARE ? (
           <span role="tablist">
             <button role="tab" aria-selected={tab === 'dirs'} onClick={() => setSide('dirs')}>폴더</button>
             <button role="tab" aria-selected={tab === 'rooms'} onClick={() => setSide('rooms')}>공동작업{news > 0 && <i className="fresh num" aria-label={`새 메시지 ${news}개`}>{news}</i>}</button>
           </span>
-          {tab === 'rooms' && enter}
-        </div>
-      )}
+        ) : <h2>폴더</h2>}
+        {tab === 'rooms' ? enter : (
+          <span className="make">
+            <NewDoc onNew={(ext) => create((where) => blankDraft(ext, where))} />
+            {st.folders.length > 0 && <NewFolder folders={st.folders} at={inGov ? '' : dir.key} onMade={(key, name) => { setDir({ key, name }); setView(0); setQ('') }} />}
+          </span>
+        )}
+      </div>
       {tab === 'rooms' && <Rooms x={share} at={room} onPick={(no) => { setRoom(no); share.open(no) }} />}
       <div className="side" hidden={tab !== 'dirs'}>
-        <Folders folders={st.folders} docs={ws.length ? found : files} dirs={ws.length ? null : st.dirs} unit={ws.length ? '건' : '파일'} bad={bad} scan={st.scan} trash={st.trash.length} onTrash={() => setShowTrash(true)} gov={{ all: gov, found: govFound }} dir={dir.key} onMenu={fx.folderMenu} onPick={(key, name, fresh) => { setDir({ key, name }); setView(0); if (fresh) setQ('') }}><NewDoc onNew={(ext) => create((where) => blankDraft(ext, where))} /></Folders>
+        <Folders folders={st.folders} docs={ws.length ? found : files} dirs={ws.length ? null : st.dirs} unit={ws.length ? '건' : '파일'} bad={bad} scan={st.scan} trash={st.trash.length} onTrash={() => setShowTrash(true)} gov={{ all: gov, found: govFound }} dir={dir.key} onMenu={fx.folderMenu} onPick={(key, name) => { setDir({ key, name }); setView(0) }} />
         <List key={scope} title={title} view={view} onView={setView} drafts={writing} docs={here} gov={govHere} govOn={draft?.gov && !draft.dirty && !draft.saved ? draft.gov : ''} onGov={openGov} byFile={!ws.length} ws={ws} openId={onId} onOpen={open} fx={fx} />
       </div>
       <div className={'work' + (showHist && inFile && !share.no ? ' with' : '') + (!old && banded(share) ? ' banded' : '')}>
@@ -466,9 +471,9 @@ export default function App() {
         {SHARE && <WordLive live={wordShare} tick={tick} ref={wordLive} />}
         <MdView doc={md} tick={tick} />
         <MdEdit draft={mdDraft} tick={tick} ref={mdEdit} />
-        <PdfView doc={pdf} tick={tick} find={ws} />
-        <PdfEdit draft={pdfDraft} tick={tick} tab={pdfTab} onTab={setPdfTab} onPick={pickPages} ref={pdfEdit} />
-        {!showing && (docs.length || !st.folders.length ? <Home /> : <div className="cover">한글, 엑셀, 워드, PDF, md 파일이 없습니다. 다른 폴더를 추가해 주세요</div>)}
+        <PdfView doc={pdf} tick={tick} find={ws} tabs={!old && <PdfTabs tab="view" onTab={(k) => { setPdfTab(k); edit(doc) }} />} />
+        <PdfEdit draft={pdfDraft} tick={tick} tab={pdfTab} onTab={(k, changed) => (k === 'view' && !changed ? setOpenId(fileId) : setPdfTab(k))} onPick={pickPages} ref={pdfEdit} />
+        {!showing && (docs.length || !st.folders.length ? <Home /> : <div className="cover">한글(hwp, hwpx), 엑셀(xls, xlsx), 워드(doc, docx), PDF, md 파일이 없습니다. 다른 폴더를 추가해 주세요</div>)}
         {share.s && !target && <div className="cover" role="status">여는 중</div>}
         {(opening || making) && <div className="cover" role="status" ref={hush}>여는 중</div>}
         {showHist && inFile && !share.no && <History key={inFile.key} file={inFile} now={st.files.get(inFile.key)} openName={old?.name} onOpen={pickOld} onClose={() => { setShowHist(false); setOld(null) }} />}

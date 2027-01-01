@@ -1,5 +1,5 @@
 // 화면 시험(워드 고치기): 자판으로 쳐서 저장한 파일을 꺼내 고친 것이 들었는지, 고치지 않은 것이 그대로인지, 바꾸기 전 것이 이력에 남는지, 남의 것을 덮지 않는지를 본다
-// 먼저 npm run build 와 tools/put-word.mjs. FAKE = 가짜 한글 폴더, WORD = tests/word/make.py 로 만든 폴더, PART = 1 ~ 6
+// 먼저 npm run build 와 tools/put-word.mjs. FAKE = 가짜 한글 폴더, WORD = tests/word/make.py 로 만든 폴더, PART = 1 ~ 7
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -121,7 +121,7 @@ const long = '이 문서는 시험용으로 만든'
 
 if (PART === '1') {
   await pick('공문.docx')
-  ok('워드는 이력·인쇄·저장', (await Promise.all(['이력', '인쇄', '페이지 골라 새 파일로', '저장'].map((n) => btn(n).count()))).join('') === '1101', (await text('.bar')).replace(/\n/g, ' | '))
+  ok('워드는 이력·인쇄·저장', (await Promise.all(['이력', '인쇄', '더 보기', '저장'].map((n) => btn(n).count()))).join('') === '1101', (await text('.bar')).replace(/\n/g, ' | '))
   let t = Date.now()
   await start()
   console.log(`      고치기 여는 데 ${Date.now() - t}ms`)
@@ -412,6 +412,51 @@ if (PART === '6') {
   await page.keyboard.press('Control+z')
   await page.keyboard.press('Control+y')
   ok('Enter·되돌리기·다시', (await body()).includes('|new line') || (await body()).includes('|New line'), (await body()).slice(0, 80))
+}
+
+if (PART === '7') {
+  // 빈 워드 문서
+  const make = async () => { await btn('새 문서').click(); await btn('워드 문서(docx)').click(); await start() }
+  await page.locator('.dirs .n', { hasText: '워드' }).first().click()
+  await make()
+  await page.waitForTimeout(2000)
+  await shot('we9_새워드')
+  ok('쓰기 전에는 보관하지 않음', (await drafts()).length === 0 && await page.locator('.list .ing').count() === 1, JSON.stringify(await drafts()))
+  await btn('취소').click()
+  await page.waitForTimeout(800)
+  ok('쓰지 않았으면 [취소]가 묻지 않음', !seen.length && await page.locator('.list .ing').count() === 0, seen.join())
+  await make()
+  await page.keyboard.type('New text 2027', { delay: 30 })
+  await kept()
+  ok('열자마자 칠 수 있고 저절로 보관됨', (await body()).includes('New text 2027') && (await drafts()).some((d) => d.dirty), await body())
+  await btn('저장').click()
+  ok('달라지는 것 없음', await page.locator('.dlg .risk').count() === 0)
+  await page.locator('.dlg input').fill('새 안내문')
+  await page.locator('.dlg .primary').evaluate((b) => { b.click(); b.click() })
+  await page.locator('.dlg').waitFor({ state: 'detached', timeout: 30000 })
+  await page.waitForTimeout(800)
+  const d1 = await disk()
+  ok('두 번 눌러도 새 파일 하나', added(d0, d1).join() === '워드/새 안내문.docx' && Object.keys(d0).every((k) => d0[k] === d1[k]), added(d0, d1).join() + ' ' + await toast())
+  const f = await file('워드/새 안내문.docx')
+  ok('저장한 파일에 친 글이 있음', words(f).includes('New text 2027'), words(f))
+  fs.writeFileSync('tests/out/새워드.docx', f)
+  // 이어서 고쳐 저장하고, 다시 연다. 제목 모양과 표까지
+  await type('New text', ' more')
+  await (await word()).evaluate(() => { window.Asc.editor.put_Style('Heading 1') })
+  await page.keyboard.press('Enter')
+  await (await word()).evaluate(() => { window.Asc.editor.put_Table(2, 2) })
+  await kept()
+  await save()
+  await pick('공문.docx')
+  await start()
+  await pick('새 안내문.docx')
+  await start()
+  ok('이어 고친 것까지 다시 열림', (await body()).includes('New text 2027 more'), await body())
+  const z = unzipSync(await file('워드/새 안내문.docx'))
+  const [doc, css] = ['document', 'styles'].map((n) => strFromU8(z[`word/${n}.xml`]))
+  const id = doc.match(/<w:pStyle w:val="([^"]+)"/)?.[1]
+  ok('제목 모양과 표가 파일에', css.includes(`w:styleId="${id}"`) && /<w:tbl>/.test(doc), id)
+  fs.writeFileSync('tests/out/새워드.docx', await file('워드/새 안내문.docx'))
 }
 
 await finish()

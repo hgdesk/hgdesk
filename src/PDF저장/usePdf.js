@@ -1,11 +1,11 @@
-// 위 줄의 [PDF로 저장]. load() 가 { bytes, n, of, name, draft? } 을 준다. to = 저장할 곳 { fid, dir }
+// [PDF로 저장]을 누르면 할 일. load() 가 { bytes, n, of, name, draft? } 을 준다. to = 저장할 곳 { fid, dir }
 import { useRef, useState } from 'react'
 import { toast } from '../공통/ui.jsx'
 import { askWrite, bringTo, scan } from '../폴더/store.js'
 import { cleanName } from '../새로쓰기/save.js'
 import { askFonts, makePdf } from './make.js'
 
-export default function PdfButton({ load, to }) {
+export function usePdf({ load, to } = {}) {
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   const press = async () => {
@@ -45,5 +45,5 @@ export default function PdfButton({ load, to }) {
       setBusy(false)
     }
   }
-  return <button onClick={press} disabled={busy}>PDF로 저장</button>
+  return { press, busy }
 }

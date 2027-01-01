@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 
 const why = (e) => (e.name === 'PasswordException' ? '암호가 걸린 PDF입니다' : e.name === 'NotFoundError' ? '파일을 찾지 못했습니다. 옮기거나 지운 파일인지 확인해 주세요' : 'PDF를 열지 못했습니다. 다른 프로그램에서 열리는지 확인해 주세요')
 
-// doc = 고른 PDF(다른 문서를 보고 있으면 null). tick = 목록을 누른 횟수, find = 찾는 말들
-export default function PdfView({ doc, tick, find }) {
+// doc = 고른 PDF(다른 문서를 보고 있으면 null). tick = 목록을 누른 횟수, find = 찾는 말들, tabs = 고치기로 가는 탭
+export default function PdfView({ doc, tick, find, tabs }) {
   const key = doc ? doc.file.key + '@' + doc.file.mtime : ''
   const box = useRef(null)
   const view = useRef(null) // { viewer, seek }
@@ -45,6 +45,7 @@ export default function PdfView({ doc, tick, find }) {
   return (
     <div className="pdf-view">
       <div className="tools num">
+        {tabs}
         <span>{at.page} / {at.of}쪽</span>
         <span className="gap" />
         <button onClick={() => view.current?.zoom(-1)} aria-label="작게">−</button>

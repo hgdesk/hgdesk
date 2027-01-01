@@ -1,4 +1,4 @@
-// 왼쪽 아래 목록. 화살표로 넘긴다: 문서(최근 쓴 것·고른 폴더·찾은 문서) → 작년 이맘때 → 양식별 → 업체별 → 자주 쓴 것
+// 왼쪽 아래 목록. 화살표로 넘긴다: 문서(최근 쓴 것·고른 폴더·찾은 문서) → 시기별 → 양식별 → 업체별 → 자주 쓴 것
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../공통/ui.jsx'
 import { filesOf, groupsOf, VIEWS } from './docs.js'
@@ -35,7 +35,7 @@ export default function List({ title, view, onView, drafts, docs, gov, govOn, on
   const scroll = useRef(null)
   const writing = drafts.some((x) => x.id === openId && !x.edit)
   useEffect(() => { if (writing) scroll.current.scrollTop = 0 }, [writing, openId])
-  const last = view === 1 // 작년 이맘때
+  const last = view === 1 // 시기별(작년 이달과 다음 달)
   const turn = (n) => onView((n + ALL.length) % ALL.length)
 
   return (

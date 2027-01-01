@@ -102,7 +102,7 @@ await ready()
 
 // 새 문서: 이름을 묻고, 창이 뜬 동안에는 키가 듣지 않는다
 await btn('새 문서').click()
-await btn('한글 문서').click()
+await btn('한글 문서(hwpx)').click()
 await ready()
 await type('새글자판')
 await page.keyboard.press('Control+s')

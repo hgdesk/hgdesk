@@ -141,7 +141,7 @@ export function useFiles({ kept, files, at, scope, openKey, show, swap, settle, 
   const bring = (all, to) => work(async () => {
     const [fid, ...dir] = to.split('/')
     const good = all.filter((f) => isDoc(f.name))
-    if (!good.length) return toast('한글, 엑셀, 워드, PDF, md 파일만 붙여넣을 수 있습니다')
+    if (!good.length) return toast('한글(hwp, hwpx), 엑셀(xls, xlsx), 워드(doc, docx), PDF, md 파일만 붙여넣을 수 있습니다')
     try {
       await askWrite([fid])
     } catch {

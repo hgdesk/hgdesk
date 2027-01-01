@@ -1,6 +1,6 @@
 // 화면 시험([새 문서], [페이지 골라 새 파일로], 탐색기 같은 파일 목록). 먼저 npm run build. EXCEL = 가짜 엑셀 폴더
 import { sheetsOf } from '../src/읽기/excel.js'
-import { editable, finish, ok, onSure, page, piece, shot } from './helper.mjs'
+import { editable, finish, more, ok, onSure, page, piece, shot } from './helper.mjs'
 
 const btn = (name) => page.getByRole('button', { name, exact: true })
 const ready = async () => { await editable(); await page.locator('.work .cover:visible').first().waitFor({ state: 'detached', timeout: 40000 }); await page.waitForTimeout(400) }
@@ -67,7 +67,7 @@ await shot('n1_목록')
 await btn('새 문서').click()
 await page.waitForTimeout(300)
 await shot('n2_새문서창')
-ok('한글과 엑셀을 고름', (await page.locator('.kinds').innerText()).split('\n').filter(Boolean).join() === '한글 문서,엑셀 문서')
+ok('한글, 엑셀, 워드를 고름', (await page.locator('.kinds').innerText()).split('\n').filter(Boolean).join() === '한글 문서(hwpx),엑셀 문서(xlsx),워드 문서(docx)')
 await page.evaluate(() => window.dispatchEvent(new Event('blur')))
 ok('편집기가 초점을 가져가도 창이 남음', await page.locator('.dlg').count() === 1)
 await page.keyboard.press('Escape')
@@ -78,7 +78,7 @@ ok('바깥을 누르면 닫힘', await page.locator('.dlg').count() === 0)
 
 // 아무것도 쓰지 않으면 남지 않는다
 await dir('회의 휴가')
-await make('한글 문서')
+await make('한글 문서(hwpx)')
 ok('빈 한글 문서가 열림', await status() === '1 / 1' && (await where()).endsWith('회의 휴가 / 새 파일') && await page.locator('.list .ing').count() === 1, await where())
 await shot('n3_빈한글')
 ok('새 문서는 바로 쓸 수 있음', await page.evaluate(() => document.activeElement.tagName) === 'IFRAME')
@@ -87,7 +87,7 @@ ok('쓰기 전에는 보관하지 않음', await kept() === 0)
 await page.locator('.list .row:not(:has(.ing)) .open').first().click()
 await ready()
 ok('그대로 떠나면 사라짐', await page.locator('.list .ing').count() === 0 && await kept() === 0)
-await make('엑셀 문서')
+await make('엑셀 문서(xlsx)')
 await page.waitForTimeout(1500)
 await shot('n4_빈엑셀')
 ok('빈 엑셀도 그대로면 보관하지 않음', await kept() === 0 && await page.locator('.list .ing').count() === 1)
@@ -96,7 +96,7 @@ await page.waitForTimeout(800)
 ok('쓰지 않았으면 [취소]가 묻지 않음', asked.length === 0 && await page.locator('.list .ing').count() === 0, asked.join())
 
 // 쓰자마자 [취소]하면 묻는다
-await make('한글 문서')
+await make('한글 문서(hwpx)')
 await type('바로 취소할 글')
 yes = false
 await btn('취소').click()
@@ -108,7 +108,7 @@ await page.waitForTimeout(1000)
 ok('버리면 없어짐', await kept() === 0 && await page.locator('.list .ing').count() === 0)
 
 // 써서 저장
-await make('한글 문서')
+await make('한글 문서(hwpx)')
 await type('새로 쓴 안내문')
 await save('새 안내')
 let f1 = await files()
@@ -117,7 +117,7 @@ ok('찾기에 나옴', (await find('새로 쓴 안내문')).length === 1)
 ok('목록 맨 위에', (await page.locator('.list .row b').first().innerText()) === '새 안내.hwpx')
 
 // 저장 창에서 다른 폴더를 고르기
-await make('한글 문서')
+await make('한글 문서(hwpx)')
 await type('다른 폴더에 둘 글')
 await btn('저장').click()
 await page.evaluate(() => { window.__old = window.showDirectoryPicker; window.showDirectoryPicker = async () => (await (await navigator.storage.getDirectory()).getDirectoryHandle('업무 문서')).getDirectoryHandle('총무') })
@@ -142,7 +142,7 @@ await page.keyboard.press('Control+End')
 await page.keyboard.type('끝페이지글')
 await page.waitForTimeout(300)
 const at = await status()
-await btn('페이지 골라 새 파일로').click()
+await more('페이지 골라 새 파일로')
 await page.locator('.dlg .cards li').nth(11).waitFor()
 await page.waitForTimeout(1500)
 ok('페이지마다 그림이 나옴', await page.locator('.dlg .cards li').count() === 12 && await page.locator('.dlg .cards img').evaluateAll((l) => l.length > 3 && l.every((i) => i.naturalWidth > 100)), `${await page.locator('.dlg .cards img').count()}장`)
@@ -166,7 +166,7 @@ ok('뗀 것만 새 파일로, 원래 파일은 그대로', added(f2, f3).length 
 ok('그 페이지의 글이 들었음', (await find('끝페이지글')).length === 1)
 
 // 엑셀
-await make('엑셀 문서')
+await make('엑셀 문서(xlsx)')
 const grid = () => page.frames().filter((f) => f.url().includes('/gridcraft/') && !f.url().includes('readonly')).at(-1)
 await grid().evaluate(() => { window.gridcraft.execute('selection.set', { range: 'B2' }); document.querySelector('canvas').focus() })
 await page.keyboard.type('새엑셀글', { delay: 40 })

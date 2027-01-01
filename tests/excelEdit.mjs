@@ -81,7 +81,7 @@ const d0 = await disk()
 
 if (PART.includes('1')) {
   await pick('01 지출결의서.xlsx')
-  ok('엑셀은 이력·인쇄·저장', (await Promise.all(['이력', '인쇄', '페이지 골라 새 파일로', '저장'].map((n) => btn(n).count()))).join('') === '1101', (await text('.bar')).replace(/\n/g, ' | '))
+  ok('엑셀은 이력·인쇄·저장', (await Promise.all(['이력', '인쇄', '더 보기', '저장'].map((n) => btn(n).count()))).join('') === '1101', (await text('.bar')).replace(/\n/g, ' | '))
   let t = Date.now()
   await start()
   console.log(`      고치기 여는 데 ${Date.now() - t}ms`)
@@ -231,7 +231,7 @@ if (PART.includes('3')) {
 
   // 빈 엑셀 문서
   await btn('새 문서').click()
-  await btn('엑셀 문서').click()
+  await btn('엑셀 문서(xlsx)').click()
   await start()
   await type('B7', '새로쓴글')
   await btn('저장').click()

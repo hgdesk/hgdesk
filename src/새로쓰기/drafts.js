@@ -69,8 +69,8 @@ export async function pageDraft(from, bytes, some) {
 // 빈 문서. ext = hwpx·xlsx, where = 저장할 폴더 { fid, root, dir }. 아무것도 쓰지 않고 떠나면 사라진다
 export async function blankDraft(ext, where) {
   let bytes
-  if (ext === 'xlsx') {
-    const r = await fetch('/blank.xlsx')
+  if (ext !== 'hwpx') {
+    const r = await fetch(`/blank.${ext}`)
     if (!r.ok) throw new Error('FETCH')
     bytes = open(await r.arrayBuffer())
   } else bytes = (await desk('blank', {})).bytes
