@@ -20,18 +20,29 @@ await page.locator('.reading').waitFor({ state: 'detached', timeout: 40000 })
 const WORD = 'sample words here'
 const [NEW, OLD] = ['엑셀이바꿈.xlsx', '옛 양식.xls']
 
-// 찾기 칸에 치는 글은 한 글자도 새지 않는다. 치는 동안 편집기가 자판을 가져가려 한다
+// 찾기 칸에 치는 글은 한 글자도 새지 않는다. 한글 편집기는 여는 동안 자판을 한 번도 가져가지 않는다(잠깐이라도 가져가면 그때 친 글자가 문서로 들어간다)
+await page.evaluate(() => { window.__lost = 0; addEventListener('blur', () => { window.__lost++ }) })
 for (const [kind, n] of [['한글', '회의 1.hwpx'], ['엑셀', NEW], ['옛 엑셀', OLD], ['md', '초점 메모.md'], ['다시 한글', '회의 3.hwpx']]) {
   await row(n).click()
   await q.click()
+  await page.evaluate(() => { window.__lost = 0 })
   await page.keyboard.type(WORD, { delay: 90 })
   await opened()
   await page.keyboard.type('!')
+  if (kind.includes('한글')) ok(`${kind}: 편집기가 자판을 가져가지 않음`, await page.evaluate(() => window.__lost) === 0)
   ok(`${kind}: 여는 사이 찾기 칸에 친 글`, await q.inputValue() === WORD + '!', await q.inputValue())
   if (kind === '엑셀') ok('엑셀 칸은 그대로', !String(await cell()).includes('s'), JSON.stringify(await cell()))
   await q.fill('')
   await page.waitForTimeout(500)
 }
+
+// 새 문서는 만들자마자 바로 써진다
+await btn('새 문서').click()
+await page.getByRole('menuitem', { name: '한글 문서(hwpx)' }).or(btn('한글 문서(hwpx)')).first().click()
+await opened()
+ok('새 한글 문서는 바로 써짐', await where() === 'IFRAME(문서)', await where())
+await page.keyboard.type('hello')
+await btn('취소').waitFor({ timeout: 8000 }).then(() => ok('친 글이 새 문서에 들어감', true), () => ok('친 글이 새 문서에 들어감', false))
 
 // 창의 칸도 같다
 await row('회의 1.hwpx').click()

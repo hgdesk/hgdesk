@@ -4,6 +4,7 @@ import { createEditor } from '@rhwp/editor'
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { EDITOR_BASE, SHARE } from '../config.js'
 import { join } from '../공유/live.js'
+import { writing } from '../공통/field.js'
 import { toast } from '../공통/ui.jsx'
 import { onBeforeClose } from '../폴더/store.js'
 import { desk } from '../새로쓰기/desk.js'
@@ -336,9 +337,14 @@ export default function Viewer({ view, tick, spot, shut, ref }) {
   }, [ed, id, key, tick, spot, shut])
 
   const late = state === 'open' || at !== key
+  const ready = !!view && !state && !late
+  // 다 열리면 바로 쓸 수 있게 자판을 준다. 편집기가 스스로 가져가게 두면 찾기 칸에 치던 글자가 문서로 들어간다
+  useEffect(() => {
+    if (ready && !writing() && !document.activeElement?.closest('.list .row,.dirs .n')) box.current.querySelector('iframe')?.focus()
+  }, [ready])
   return (
     <>
-      <div className="editor" ref={box} inert={!view || !!state || late} />
+      <div className="editor" ref={box} inert={!ready} />
       {view && (state || late || veil) && <div className="cover" role="status">{(late || veil) && ed ? '여는 중' : state || '여는 중'}</div>}
     </>
   )
