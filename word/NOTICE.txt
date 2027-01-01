@@ -1,0 +1,31 @@
+한결데스크 워드 편집기
+
+이 편집기는 GNU AGPL 3.0 으로 나눠 주는 Euro-Office(ONLYOFFICE Docs 에서 갈라진 것)를, CryptPad 가 브라우저 안에서 쓰게 만든 판에서 가져왔습니다. 사용 조건 전문은 LICENSE.txt 에 있습니다. 아무런 보증도 없습니다.
+
+원본과 소스
+- 편집기: https://github.com/cryptpad/onlyoffice-editor (v9.3.2+3)
+- 파일 형식 바꾸기(x2t): https://github.com/cryptpad/onlyoffice-x2t-wasm (v9.3.2+4)
+- 바탕: https://github.com/Euro-Office/sdkjs , https://github.com/Euro-Office/web-apps , https://github.com/Euro-Office/core
+- Copyright (C) Ascensio System SIA 2012-2026, Euro-Office contributors, XWiki CryptPad Team
+
+한결데스크가 바꾼 것 (2027-01-01)
+- host.js, live.js, fonts.js, ttf.js, emf.js, old.js, index.html 을 더했습니다. live.js 는 편집기가 켜진 뒤, 서버와 주고받던 말과 함수 몇 개를 바꿔 끼워 여럿이 함께 쓰게 합니다. emf.js 와 old.js 는 줄여 묶은 것이라 emf-source.js 와 old-source.js 를 함께 둡니다. 고치기 쉬운 모양 그대로 이 주소의 /{폴더}/host.js 처럼 열어 받을 수 있습니다(index.html 은 /index.html).
+- 아래의 것은 모두 /{폴더}/put-word.mjs 가 원본을 받아 바꾸는 일입니다.
+- sdkjs/common/AllFonts.js 를 fonts.js 를 부르는 한 줄로 바꿨습니다.
+- web-apps/apps/documenteditor/main/index.html 에서 창 이름을 바꾸고 서비스 워커 등록을 껐습니다.
+- sdkjs/word/sdk-all.js 에서 붙인 글의 그림을 모두 빼던 것을, 인터넷 주소의 그림만 빼게 바꿨습니다(host.js 의 hgPaste).
+- 한국어 낱말 몇 개를 고쳤습니다(web-apps/apps/documenteditor/main/locale/ko.json).
+- 차트의 숫자를 고치는 표로 스프레드시트 편집기(web-apps/apps/spreadsheeteditor, sdkjs/cell)를 함께 담고, 그 화면(index_internal.html)에 단추 그림을 넣었습니다.
+- 워드 문서 편집에 쓰지 않는 파일과 나눠 줄 수 없는 글꼴(Arial, Calibri)을 뺐습니다.
+- x2t.wasm 은 gzip 으로 압축해 올렸습니다. 내용은 같습니다.
+
+함께 담은 것
+- emf-converter 5.0.16(윈도우 그림 EMF·WMF 를 PNG 로): Apache License 2.0, fflate: MIT. 전문은 /{폴더}/emf-converter.txt 에 있습니다.
+
+글꼴
+- Arimo, Tinos, Cousine, Carlito, Asana Math, Nanum Gothic, Nanum Myeongjo: SIL Open Font License 1.1
+- Caladea, Symbol Neu: Apache License 2.0
+- DejaVu Sans, DejaVu Sans Mono: Bitstream Vera / DejaVu license
+- OpenSymbol: LibreOffice (MPL 2.0 / LGPL 3.0)
+- Symbola 7.17: George Douros, free for any use
+- komorebi gothic: HORAI Wataru, free software

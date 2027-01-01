@@ -1,0 +1,432 @@
+// 화면 시험(PDF): 보기·찾기·이미지로 저장, 쪽 수정·저장·이력, 합치기·잘라내기, 저장 사고. 먼저 npm run build
+// FAKE = 가짜 한글 폴더, PDF = tests/pdf/make.py 로 만든 폴더, PART = 1 ~ 5(5 는 글자 수정, tests/pdf/make_text.py 로 만든 것도 그 폴더에). 저장한 파일은 PyMuPDF 로 다시 열어 본다
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { finish, ok, onSure, page, shot, text } from './helper.mjs'
+
+const PART = process.env.PART || process.argv[2] || '12345'
+const btn = (name, p = page) => p.getByRole('button', { name, exact: true })
+const ready = async (p = page) => { await p.waitForTimeout(200); await p.locator('.work .cover:visible').first().waitFor({ state: 'detached', timeout: 40000 }); await p.waitForTimeout(300) }
+const put = (name, b64, dir = 'PDF') => page.evaluate(async ([name, b64, dir]) => {
+  const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('업무 문서')).getDirectoryHandle(dir, { create: true })
+  const w = await (await d.getFileHandle(name, { create: true })).createWritable()
+  await w.write(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)))
+  await w.close()
+}, [name, b64, dir])
+const b64 = (n) => fs.readFileSync(path.join(process.env.PDF, n)).toString('base64')
+for (const n of fs.readdirSync(process.env.PDF)) if ((n !== '긴 보고서.pdf' || PART.includes('4')) && (n !== '글자 견적.pdf' || PART === '5')) await put(n, b64(n))
+// 폴더 속 파일 { 자리: base64 }. 한글은 뺀다
+const disk = async () => Object.fromEntries((await page.evaluate(async () => {
+  const out = []
+  const walk = async (d, at) => {
+    for await (const c of d.values()) {
+      if (c.kind === 'directory') { await walk(c, at + c.name + '/'); continue }
+      if (/\.hwpx?$/.test(c.name)) continue
+      const b = new Uint8Array(await (await c.getFile()).arrayBuffer())
+      let s = ''
+      for (let i = 0; i < b.length; i += 30000) s += String.fromCharCode(...b.subarray(i, i + 30000))
+      out.push([at + c.name, btoa(s)])
+    }
+  }
+  await walk(await (await navigator.storage.getDirectory()).getDirectoryHandle('업무 문서'), '')
+  return out
+})))
+const look = (b) => {
+  const f = `tests/out/pdf_${process.pid}.pdf`
+  fs.writeFileSync(f, Buffer.from(b, 'base64'))
+  try { return JSON.parse(execFileSync('python', ['-W', 'ignore', 'tests/pdf/check.py', f], { encoding: 'utf8', maxBuffer: 1e8 })) } finally { fs.unlinkSync(f) }
+}
+const nos = (r) => r.pages.map((p) => p.t.match(/(\d+)번쪽/)?.[1] || p.t).join(' ')
+const hist = (d, name) => Object.entries(d).filter(([k]) => k.startsWith(`한결데스크 이력/PDF/${name}/`)).map(([, v]) => v)
+const pick = async (name, p = page) => {
+  await p.locator('.dirs .n', { hasText: 'PDF' }).click()
+  const rows = p.locator('.list .row:not(:has(.ing)) .open')
+  for (let i = 0; i < await rows.count(); i++) {
+    await rows.nth(i).click()
+    if ((await p.locator('.ttl').getAttribute('title')).endsWith(' / ' + name)) return ready(p)
+  }
+  throw new Error(name + ' 없음: ' + await p.locator('.list').innerText())
+}
+const cards = page.locator('.cards li')
+const card = (n) => page.locator('.cards').getByRole('button', { name: `${n}쪽`, exact: true })
+const start = async () => { await btn('쪽 수정').click(); await cards.first().waitFor({ timeout: 30000 }); await page.waitForTimeout(300) }
+const toast = () => page.locator('.toast').innerText()
+const wait = (re, ms = 20000) => page.waitForFunction((s) => new RegExp(s).test(document.querySelector('.toast')?.textContent), re, { timeout: ms }).catch(() => console.log('      알림을 못 봄: ' + re))
+const saved = async () => { await page.waitForTimeout(100); await page.keyboard.press('Control+s'); await wait('저장했습니다|못했습니다|않았습니다'); await page.waitForTimeout(500) }
+const setup = async (p = page) => { await p.locator('.app').waitFor({ timeout: 40000 }); await p.locator('.reading').waitFor({ state: 'detached', timeout: 60000 }); await p.waitForTimeout(300) }
+let yes = true
+const asked = []
+page.on('dialog', (d) => { asked.push(d.type() + ':' + d.message()); if (yes) d.accept(); else d.dismiss() })
+await onSure((m) => { asked.push(m); return yes })
+// 파일 고르기 창 대신 폴더의 파일을 돌려준다
+const choose = (...names) => page.evaluate((names) => {
+  window.showOpenFilePicker = async () => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('업무 문서')).getDirectoryHandle('PDF'); return Promise.all(names.map((n) => d.getFileHandle(n))) }
+}, names)
+await btn('내 폴더 열기').click()
+await setup()
+const ink = (s) => page.locator(s).evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 128) n++; return n })
+
+if (PART.includes('1')) {
+  await page.locator('.dirs .n', { hasText: 'PDF' }).click()
+  ok('목록은 파일 이름만', /견적 가나상사\.pdf\s+\d{4}-/.test(await text('.list')) && !(await text('.list')).includes('견적서'))
+  await page.getByRole('searchbox').fill('.pdf')
+  await page.waitForTimeout(600)
+  const l = (await text('.list')).replace(/\n/g, ' ')
+  await page.getByRole('searchbox').fill('')
+  await page.waitForTimeout(300)
+  ok('찾으면 제목·날짜도', l.includes('견적서') && l.includes('2026.3.5.') && l.includes('계약서') && l.includes('스캔한 것') && l.includes('옛글꼴 공문'), l.slice(0, 260))
+  ok('PDF 그림', await page.locator('.list img.pdf').count() === 7, await page.locator('.list img.pdf').count() + '')
+  await page.getByRole('button', { name: /^못 읽은 파일/ }).click()
+  const bad = await text('.folds')
+  ok('못 읽은 파일', /암호\.pdf\s*암호 걸림/.test(bad) && /깨진 것\.pdf\s*파일 깨짐/.test(bad), bad.replace(/\n/g, ' '))
+  await page.keyboard.press('Escape')
+  await pick('견적 가나상사.pdf')
+  await page.locator('.page[data-page-number="1"] .textLayer span').first().waitFor()
+  ok('쪽 수', (await text('.pdf-view .tools')).startsWith('1 / 4쪽'), (await text('.pdf-view .tools')).replace(/\n/g, ' '))
+  ok('그려짐', await ink('.page[data-page-number="1"] canvas') > 500)
+  await shot('p1_보기')
+  const z = +(await text('.pct')).replace('%', '')
+  await btn('크게').click()
+  await page.waitForTimeout(300)
+  ok('크게', +(await text('.pct')).replace('%', '') > z)
+  await btn('폭 맞춤').click()
+  await page.getByRole('searchbox').fill('4번쪽')
+  await page.locator('.textLayer .highlight').first().waitFor({ timeout: 10000 }).catch(() => {})
+  await page.waitForTimeout(600)
+  ok('찾은 자리로 가서 표시', (await text('.pdf-view .tools')).startsWith('4 / 4쪽') && await page.locator('.textLayer .highlight').count() > 0, (await text('.pdf-view .tools')).replace(/\n/g, ' '))
+  await shot('p2_찾기')
+  await page.getByRole('searchbox').fill('')
+  await pick('옛 공문.pdf')
+  await page.waitForTimeout(500)
+  ok('글꼴이 없는 한글도 보임', await ink('.page canvas') > 200 && /옛글꼴\s+공문/.test(await text('.textLayer')), `${await ink('.page canvas')} ${await text('.textLayer')}`)
+  await shot('p3_옛글꼴')
+  // 인쇄: 파일 그대로 크롬에 넘긴다
+  await pick('견적 가나상사.pdf')
+  await page.evaluate(() => {
+    const real = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow').get
+    Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', { get() { return this.className === 'paper' ? { print: () => { window.__out = this.src } } : real.call(this) } })
+  })
+  await btn('인쇄').click()
+  await page.waitForFunction(() => window.__out, null, { timeout: 15000 })
+  ok('인쇄', await page.evaluate(async () => { const b = new Uint8Array(await (await fetch(window.__out)).arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 30000) s += String.fromCharCode(...b.subarray(i, i + 30000)); return btoa(s) }) === b64('견적 가나상사.pdf'))
+  // 이미지로 저장
+  await btn('이미지로 저장').click()
+  await page.locator('.dlg input[placeholder]').fill('2-9')
+  await page.locator('.dlg button.primary').click()
+  ok('없는 쪽은 막음', (await page.locator('.dlg .tip').innerText()).startsWith('1부터 4까지'))
+  await shot('p4_이미지')
+  await page.locator('.dlg input[placeholder]').fill('1-2, 4')
+  await page.locator('.dlg button.primary').click()
+  await wait('3장 저장')
+  let d = await disk()
+  const png = Object.keys(d).filter((k) => k.endsWith('.png')).sort()
+  ok('고른 쪽만 PNG 로', png.join() === [1, 2, 4].map((n) => `PDF/견적 가나상사 이미지/견적 가나상사 ${n}.png`).join(), png.join())
+  const h = Buffer.from(d[png[0]], 'base64')
+  ok('A4 200dpi', h.toString('latin1', 1, 4) === 'PNG' && Math.abs(h.readUInt32BE(16) - 1653) < 3 && Math.abs(h.readUInt32BE(20) - 2339) < 3, `${h.readUInt32BE(16)}x${h.readUInt32BE(20)}`)
+  await btn('이미지로 저장').click()
+  await page.getByText('JPG').click()
+  await page.locator('.dlg input[placeholder]').fill('３') // 전각 자판
+  await page.locator('.dlg button.primary').click()
+  await wait('「견적 가나상사 3쪽.jpg」')
+  d = await disk()
+  ok('한 쪽은 파일 하나로', d['PDF/견적 가나상사 3쪽.jpg']?.startsWith('/9j/'))
+  ok('보기만 한 PDF 는 그대로', d['PDF/견적 가나상사.pdf'] === b64('견적 가나상사.pdf'))
+  await pick('제한.pdf')
+  await btn('이미지로 저장').click()
+  await page.locator('.dlg button.primary').click()
+  await wait('복사가 막힌')
+  ok('복사가 막힌 PDF 는 이미지로 저장하지 않음', (await toast()).includes('복사가 막힌'), await toast())
+  await page.keyboard.press('Escape')
+  await btn('쪽 수정').click()
+  await wait('제한이 걸린')
+  ok('제한이 걸린 PDF 는 정리하지 않음', (await toast()).includes('제한이 걸린') && await cards.count() === 0, await toast())
+}
+
+if (PART.includes('2')) {
+  const A = '견적 가나상사.pdf'
+  await pick(A)
+  ok('[페이지 골라 새 파일로]는 없음', await btn('페이지 골라 새 파일로').count() === 0)
+  await start()
+  await page.locator('.cards canvas').nth(3).waitFor()
+  ok('작은 그림', await cards.count() === 4 && await btn('취소').count() === 0)
+  await btn('지우기').click()
+  ok('고르지 않으면 알림', (await toast()).includes('먼저 골라'))
+  // 3쪽을 끌어 맨 앞으로
+  await card(3).dragTo(card(1), { targetPosition: { x: 8, y: 80 } })
+  await page.waitForTimeout(300)
+  await shot('p5_정리')
+  await card(3).click() // 원래 2쪽. 끌었던 것도 골라져 있다
+  await btn('고르기 풀기').click()
+  await card(3).click()
+  await btn('지우기').click()
+  await card(3).click() // 원래 4쪽
+  await btn('페이지 회전').click()
+  await page.waitForTimeout(1600)
+  await saved()
+  let d = await disk()
+  let r = look(d['PDF/' + A])
+  ok('순서·지우기·회전이 파일에', nos(r) === '3 1 4' && r.pages.map((p) => p.r).join() === '0,0,90' && !r.fix && !r.warn, `${nos(r)} | ${r.pages.map((p) => p.r)} | ${r.warn} | ${await toast()}`)
+  ok('지운 쪽의 글·양식 값이 파일에 없음', !r.raw.includes('숨은값둘') && !/feff.{0,8}c228c740ac12b458/i.test(r.raw) && r.streams.length < look(b64(A)).streams.length, `그림 명령 ${look(b64(A)).streams.length} → ${r.streams.length}, 부품 ${look(b64(A)).xrefs} → ${r.xrefs}`)
+  ok('남은 쪽의 양식 칸·책갈피', JSON.stringify(r.pages[0].fields) === '[["칸3","남는값셋"]]' && JSON.stringify(r.toc) === '[["첫째",2],["셋째",1]]', JSON.stringify([r.pages[0].fields, r.toc]))
+  ok('바꾸기 전 것이 이력에', hist(d, A).length === 1 && hist(d, A)[0] === b64(A))
+  await saved()
+  ok('두 번 저장해도 그대로', Object.keys(await disk()).length === Object.keys(d).length)
+  await btn('실행 취소').click()
+  await btn('실행 취소').click()
+  await btn('실행 취소').click()
+  await page.keyboard.press('Control+z').catch(() => {})
+  ok('실행 취소', await cards.count() === 4)
+  await saved()
+  d = await disk()
+  ok('모두 취소하고 저장하면 원래 파일 그대로', d['PDF/' + A] === b64(A), await toast())
+  if (await btn('고르기 풀기').count()) await btn('고르기 풀기').click()
+  await btn('모두 고르기').click()
+  await btn('지우기').click()
+  ok('모두 지우지는 못함', (await toast()).includes('남겨') && await cards.count() === 4)
+  // 이력에서 옛 판 보기
+  await btn('이력').click()
+  await page.locator('.hist .ver').nth(1).waitFor()
+  await page.locator('.hist .ver').nth(1).click()
+  await ready()
+  ok('이력의 옛 판이 보임', /^1 \/ \d쪽/.test(await text('.pdf-view .tools')), (await text('.hist')).replace(/\n/g, ' ').slice(0, 120))
+  await btn('이력 닫기').click()
+  // 물려받는 옛 방식
+  await pick('물려받는 것.pdf')
+  await start()
+  await card(3).click()
+  await btn('앞으로').click()
+  await btn('앞으로').click()
+  await saved()
+  r = look((await disk())['PDF/물려받는 것.pdf'])
+  ok('묶음에서 물려받던 크기·방향이 그대로', r.pages.map((p) => `${p.t}${p.w}x${p.h}r${p.r}`).join() === 'charlie300x400r0,alpha400x300r90,bravo400x300r90', JSON.stringify(r.pages))
+}
+
+if (PART.includes('3')) {
+  // 합치기: 고르던 파일은 그대로, 새 파일로
+  await pick('계약서 붙임.pdf')
+  await start()
+  await choose('스캔한 것.pdf', '견적 가나상사.pdf')
+  await btn('PDF 파일 추가').click()
+  await wait('더했습니다')
+  ok('맨 뒤에 이름 순서로', await cards.count() === 9 && (await cards.nth(3).innerText()).includes('견적') && (await cards.nth(8).innerText()).includes('스캔'), await toast())
+  await page.locator('.cards canvas').nth(8).waitFor().catch(() => {})
+  await shot('p6_합치기')
+  await card(9).click()
+  await btn('앞으로').click()
+  await page.keyboard.press('Control+s')
+  await page.locator('.dlg').waitFor({ timeout: 20000 })
+  ok('합치면 새 이름을 물음', /^계약서 붙임 \d{4}-\d\d-\d\d$/.test(await page.locator('.dlg input').inputValue()), await page.locator('.dlg input').inputValue())
+  await page.locator('.dlg input').fill('합본')
+  await page.locator('.dlg button.primary').click()
+  await wait('「합본.pdf」')
+  let d = await disk()
+  let r = look(d['PDF/합본.pdf'])
+  ok('합본', r.pages.length === 9 && nos(r).startsWith('1 2 3 1 2 3 4') && r.pages[1].r === 90 && r.pages[7].w === 842 && r.pages[8].w === 595 && !r.fix, nos(r) + ' | ' + r.pages.map((p) => p.w))
+  ok('합친 파일들은 그대로', ['계약서 붙임.pdf', '스캔한 것.pdf', '견적 가나상사.pdf'].every((n) => d['PDF/' + n] === b64(n)))
+  await card(1).click()
+  await btn('지우기').click()
+  await saved()
+  d = await disk()
+  ok('이어 저장하면 합본에', look(d['PDF/합본.pdf']).pages.length === 7 || look(d['PDF/합본.pdf']).pages.length === 8, `${look(d['PDF/합본.pdf']).pages.length}쪽 ${await toast()}`)
+  // 추가를 취소하고 다른 파일을 추가해도 그림이 섞이지 않는다
+  await pick('계약서 붙임.pdf')
+  await start()
+  await choose('스캔한 것.pdf')
+  await btn('PDF 파일 추가').click()
+  await wait('2쪽을')
+  await btn('실행 취소').click()
+  ok('추가 취소', await cards.count() === 3)
+  await page.waitForTimeout(3200)
+  await choose('옛 공문.pdf')
+  await btn('PDF 파일 추가').click()
+  await wait('1쪽을')
+  ok('다시 더한 것', (await cards.nth(3).innerText()).includes('옛 공문'))
+  await page.waitForTimeout(3200)
+  await choose('암호.pdf')
+  await btn('PDF 파일 추가').click()
+  await wait('암호나 제한')
+  ok('암호 걸린 것은 추가하지 않음', await cards.count() === 4, await toast())
+  // 잘라내기
+  await card(2).click()
+  await card(4).click()
+  await btn('잘라내기').click()
+  await page.waitForFunction(() => document.querySelectorAll('.cards li').length === 2, null, { timeout: 10000 })
+  await page.keyboard.press('Control+s')
+  await page.locator('.dlg').waitFor()
+  ok('붙이기는 나오지 않음', await page.locator('.dlg .way').count() === 0)
+  await page.locator('.dlg input').fill('뽑은 것')
+  await page.locator('.dlg button.primary').click()
+  await wait('「뽑은 것.pdf」')
+  d = await disk()
+  r = look(d['PDF/뽑은 것.pdf'])
+  ok('고른 쪽만', r.pages.length === 2 && r.pages[0].t.includes('계약 2번쪽') && r.pages[1].t.includes('옛글꼴') && !JSON.stringify(r.streams).includes('1번쪽') && d['PDF/계약서 붙임.pdf'] === b64('계약서 붙임.pdf'), JSON.stringify(r.pages.map((p) => p.t)))
+  // 서명
+  yes = false
+  await pick('서명한 것.pdf')
+  await btn('쪽 수정').click()
+  await page.waitForTimeout(2500)
+  ok('서명한 PDF 는 먼저 묻는다', asked.some((x) => x.includes('서명이 무효')) && await cards.count() === 0)
+}
+
+if (PART.includes('4')) {
+  await pick('긴 보고서.pdf')
+  ok('300쪽 보기', /\/ 300쪽/.test(await text('.pdf-view .tools')))
+  let t = Date.now()
+  await start()
+  console.log(`      300쪽 수정 여는 데 ${Date.now() - t}ms`)
+  ok('보이는 것만 그림', await cards.count() === 300 && await page.locator('.cards canvas').count() < 100, await page.locator('.cards canvas').count() + '')
+  await card(1).click()
+  await card(10).click({ modifiers: ['Shift'] })
+  ok('Shift 로 이어 고르기', (await text('.pdf-edit .tools')).includes('300쪽 중 10쪽 고름'))
+  await btn('지우기').click()
+  t = Date.now()
+  await saved()
+  console.log(`      300쪽 저장 ${Date.now() - t}ms`)
+  ok('긴 PDF 저장', look((await disk())['PDF/긴 보고서.pdf']).pages.length === 290, await toast())
+  // 남이 바꾼 파일
+  const A = '계약서 붙임.pdf'
+  await pick(A)
+  await start()
+  await card(3).click()
+  await btn('지우기').click()
+  await put(A, b64('스캔한 것.pdf'))
+  await saved()
+  let d = await disk()
+  ok('남이 고친 것을 덮지 않음', d['PDF/' + A] === b64('스캔한 것.pdf') && look(d['PDF/계약서 붙임 (2).pdf']).pages.length === 2, await toast())
+  // 새로고침해도 이어서
+  await pick('견적 가나상사.pdf')
+  await start()
+  await card(1).click()
+  await btn('페이지 회전').click()
+  await page.waitForTimeout(1800)
+  await page.reload()
+  await setup()
+  await btn('이어 쓰기').click()
+  await cards.first().waitFor()
+  await saved()
+  d = await disk()
+  ok('새로고침 뒤 이어 정리', look(d['PDF/견적 가나상사.pdf']).pages[0].r === 90, await toast())
+  // 저장하는 사이에 또 고침
+  await page.waitForTimeout(500)
+  await card(2).click()
+  await btn('페이지 회전').click()
+  await page.keyboard.press('Control+s')
+  await page.waitForTimeout(120)
+  await btn('페이지 회전').click()
+  await wait('저장했습니다')
+  await page.waitForTimeout(2500)
+  ok('저장하는 사이 고친 것은 덜 저장된 것으로', await btn('취소').count() === 1)
+  await page.waitForTimeout(1500)
+  await saved()
+  ok('다시 저장', look((await disk())['PDF/견적 가나상사.pdf']).pages[1].r === 180)
+  // 이력을 못 남기면 저장하지 않는다
+  await page.evaluate(() => {
+    const real = FileSystemDirectoryHandle.prototype.getDirectoryHandle
+    FileSystemDirectoryHandle.prototype.getDirectoryHandle = function (n, o) { return n === '한결데스크 이력' ? Promise.reject(new DOMException('', 'NoModificationAllowedError')) : real.call(this, n, o) }
+  })
+  const before = (await disk())['PDF/견적 가나상사.pdf']
+  await btn('지우기').click()
+  await page.waitForTimeout(3200)
+  await saved()
+  ok('이력을 못 남기면 저장하지 않음', (await disk())['PDF/견적 가나상사.pdf'] === before && (await toast()).includes('이력'), await toast())
+}
+
+if (PART.includes('5')) {
+  const T = '글자 견적.pdf'
+  const sheet = (n) => page.locator('.sheets1').getByRole('listitem', { name: `${n}쪽`, exact: true })
+  const bit = (t, n = 1) => sheet(n).getByRole('button', { name: t, exact: true })
+  const calm = async (n = 1) => { await page.waitForTimeout(150); await page.locator('.sheets1 li[aria-busy=false]').nth(0).waitFor(); await sheet(n).locator('canvas').waitFor(); await page.waitForTimeout(400) }
+  const swap = async (from, to, n = 1) => { await bit(from, n).click(); await page.keyboard.press('Control+a'); await page.keyboard.insertText(to); await page.keyboard.press('Enter'); await bit(to, n).waitFor({ timeout: 20000 }); await calm(n) }
+  await pick(T)
+  await btn('글자 수정').click()
+  await bit('견 적 서').waitFor({ timeout: 30000 })
+  ok('글자 수정 탭이 열림', await page.getByRole('tab', { name: '글자 수정' }).getAttribute('aria-selected') === 'true')
+  await calm()
+  await shot('p20_글자')
+  await bit('1,200,000원').click()
+  ok('누른 자리에 입력칸', await page.locator('.fix input').inputValue() === '1,200,000원')
+  await shot('p21_입력')
+  await page.keyboard.press('Escape')
+  ok('Esc 는 그만두기', await page.locator('.fix').count() === 0 && await page.locator('.bit.new').count() === 0)
+  const right = async (t) => { const b = await bit(t).boundingBox(); return b.x + b.width }
+  const was = await right('1,200,000원')
+  await swap('1,200,000원', '950,000원')
+  ok('오른쪽에 맞춘 금액은 오른쪽이 그대로', Math.abs(await right('950,000원') - was) < 2, `${was} ${await right('950,000원')}`)
+  await swap('견 적 서', '견 적 서(안)')
+  await swap('굵게 겹쳐 쓴 글 2026. 3. 5.', '굵게 겹쳐 쓴 글 2026. 12. 15.')
+  await swap('세로로 돌린 글', '세로로 눕힌 글')
+  await swap('Times 1234 (abc) test', 'Times 1234 (abc) best')
+  await bit('토너').click()
+  await page.keyboard.insertText('🙂')
+  await page.keyboard.press('Enter')
+  await page.locator('.fix .tip').waitFor()
+  ok('넣을 수 없는 글자는 그 자리에서 알림', (await page.locator('.fix .tip').innerText()).includes('🙂'), await page.locator('.fix .tip').innerText())
+  await shot('p22_알림')
+  await page.keyboard.press('Escape')
+  await swap('토너', '프린터 토너')
+  await swap('330,000원', '1원')
+  await btn('실행 취소').click()
+  await bit('330,000원').waitFor()
+  ok('실행 취소', await bit('1원').count() === 0)
+  await sheet(3).scrollIntoViewIfNeeded()
+  await sheet(3).locator('.none').waitFor({ timeout: 20000 })
+  ok('스캔한 쪽', (await sheet(3).innerText()).includes('바꿀 수 있는 글자가 없는 쪽'))
+  await sheet(2).scrollIntoViewIfNeeded()
+  await swap('돌린 쪽의 글 100원', '돌린 쪽의 글 2,500원', 2)
+  await shot('p23_돌린쪽')
+  // 저장하지 않고 새로고침
+  await page.waitForTimeout(1500)
+  await page.reload()
+  await setup()
+  await btn('이어 쓰기').click()
+  await page.getByRole('tab', { name: '글자 수정' }).click()
+  await bit('950,000원').waitFor({ timeout: 30000 })
+  ok('새로고침해도 바꾼 글이 남음', await page.locator('.sheet1 .bit.new').count() >= 6)
+  // 쪽 수정과 함께 저장
+  await page.getByRole('tab', { name: '쪽 수정' }).click()
+  await cards.first().locator('canvas').waitFor()
+  await page.waitForTimeout(600)
+  await shot('p24_쪽정리')
+  await card(3).click()
+  await btn('지우기').click()
+  await saved()
+  let d = await disk()
+  let r = look(d['PDF/' + T])
+  const all = r.pages.map((p) => p.t).join(' ')
+  ok('저장됨', r.pages.length === 2 && !r.warn && !r.fix && ['견 적 서(안)', '950,000원', '2026. 12. 15.', '눕힌', 'best', '프린터 토너', '330,000원', '2,500원'].every((t) => all.includes(t)), all.slice(0, 400) + r.warn)
+  ok('옛 글은 파일에 없음', !['1,200,000', ' 3. 5.', '돌린 글', '100원'].some((t) => all.includes(t)))
+  ok('고치기 전 것은 이력에', hist(d, T).length === 1 && hist(d, T)[0] === b64(T))
+  fs.writeFileSync('tests/out/글자_앱이바꿈.pdf', Buffer.from(d['PDF/' + T], 'base64'))
+  // 저장한 뒤 또 바꾸고 잘라내기
+  await page.getByRole('tab', { name: '글자 수정' }).click()
+  await bit('950,000원').waitFor({ timeout: 30000 })
+  await swap('95,000원', '96,000원')
+  await page.getByRole('tab', { name: '쪽 수정' }).click()
+  await card(1).click()
+  await btn('잘라내기').click()
+  await wait('잘라냈습니다')
+  await cards.first().waitFor()
+  await page.keyboard.press('Control+s')
+  await page.locator('.save button.primary, .dlg button.primary').first().click()
+  await wait('저장했습니다')
+  await page.waitForTimeout(500)
+  d = await disk()
+  const more = Object.keys(d).filter((k) => /^PDF\/[^/]+\.pdf$/.test(k) && k !== 'PDF/' + T && !fs.existsSync(path.join(process.env.PDF, k.slice(4))))
+  r = more.length === 1 && look(d[more[0]])
+  ok('잘라낸 쪽에도 바꾼 글이', r && r.pages.length === 1 && r.pages[0].t.includes('96,000원') && r.pages[0].t.includes('950,000원'), more.join())
+  // 글꼴을 못 받으면
+  await pick('견적 가나상사.pdf')
+  await btn('글자 수정').click()
+  await bit('업체명: 가나상사').waitFor({ timeout: 30000 })
+  await calm()
+  await page.route('**/fonts/**', (x) => x.abort())
+  await bit('업체명: 가나상사').click()
+  await page.keyboard.press('End')
+  await page.keyboard.insertText('뷁')
+  await page.keyboard.press('Enter')
+  const tip = await page.locator('.fix .tip').innerText({ timeout: 10000 }).catch(() => '')
+  ok('글꼴을 못 받으면 알림', tip.includes('인터넷') || await bit('업체명: 가나상사뷁').count() === 1, tip)
+  await page.unroute('**/fonts/**')
+}
+await finish()

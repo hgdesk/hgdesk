@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>엑셀 보기</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #fff; }
+    #gridcraft_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  </style>
+  <script type="module">
+    import init from './gridcraft-ef2c5b324282.js'
+    // 메뉴 글꼴은 앱과 같은 것. 못 받으면 PC 글꼴로 보이고, 늦게 오면 그때 바뀐다
+    const font = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-gov-dynamic-subset.min.css' })
+    const words = '홈삽입페이지레이아웃수식데이터검토보기클립보드글꼴맞춤표시형식스타일셀편집붙여넣기잘라내기복사서식조건부삭제자동합계정렬필터찾기일반'
+    const ready = new Promise((done) => {
+      font.onload = () => Promise.all([400, 700].map((w) => document.fonts.load(w + ' 14px "Pretendard GOV Variable"', words))).then(done, done)
+      font.onerror = done
+      setTimeout(done, 1500)
+    })
+    document.head.append(font)
+    try {
+      // 보기와 고치기가 같은 것을 동시에 받으면 브라우저가 한쪽을 끊는다. 바깥 화면이 한 번 받아 나눠 쓴다
+      parent.gridcraftWasm ||= parent.fetch(new URL('./gridcraft-1d0eee08ec5b.wasmz', location.href)).then((r) => {
+        if (!r.ok) throw new Error('엑셀 프로그램을 받지 못했습니다 (' + r.status + ')')
+        const wasm = r.body.pipeThrough(new parent.DecompressionStream('gzip'))
+        return parent.WebAssembly.compileStreaming(new parent.Response(wasm, { headers: { 'content-type': 'application/wasm' } }))
+      })
+      const wasm = await parent.gridcraftWasm
+      await ready
+      await init({ module_or_path: wasm })
+    } catch (e) {
+      parent.gridcraftWasm = null // 다시 누르면 새로 받는다
+      parent.postMessage({ type: 'gridcraft:failed', error: String(e) }, location.origin)
+      throw e
+    }
+  </script>
+</head>
+<body>
+  <canvas id="gridcraft_canvas" data-ui-font="'Pretendard GOV Variable', Pretendard, system-ui, sans-serif" data-cell-font="'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"></canvas>
+  <div id="gridcraft_loading" hidden></div>
+</body>
+</html>

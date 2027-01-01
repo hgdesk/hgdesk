@@ -1,0 +1,13 @@
+node_modules
+dist
+dist-editor
+dist-extension
+dist-share
+dist-studio
+dist-editor-share
+dist-word
+.wrangler
+*.log
+tests/out
+public/pdfjs
+.firebase

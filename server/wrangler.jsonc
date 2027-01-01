@@ -1,0 +1,10 @@
+// 공유 서버. 앱(www.hgdesk.kr/api)을 거쳐서만 부른다
+{
+  "name": "hangyeol-desk-room",
+  "main": "room.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }, { "name": "GATE", "class_name": "Gate" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Gate"] }]
+}

@@ -1,0 +1,7 @@
+// 앱(화면 파일 + /api). 이 폴더에서 올려야 공동작업 서버(../wrangler.jsonc)로 가는 길이 함께 올라간다
+{
+  "name": "hangyeol-desk",
+  "pages_build_output_dir": "../../dist",
+  "compatibility_date": "2026-12-01",
+  "services": [{ "binding": "ROOMS", "service": "hangyeol-desk-room" }]
+}

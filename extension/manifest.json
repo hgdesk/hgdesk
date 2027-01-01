@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "한결데스크 메일",
+  "version": "0.1.4",
+  "description": "한결데스크에서 고른 문서를 네이버·다음·지메일의 메일쓰기에 첨부합니다. 보내기는 직접 누릅니다.",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "minimum_chrome_version": "120",
+  "permissions": ["storage", "scripting"],
+  "host_permissions": ["https://www.hgdesk.kr/*"],
+  "action": { "default_title": "한결데스크 열기" },
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://www.hgdesk.kr/*"], "js": ["app.js"], "run_at": "document_start" },
+    { "matches": ["https://mail.naver.com/*", "https://mail.daum.net/*", "https://mail.google.com/*"], "js": ["mail.js"], "run_at": "document_idle" }
+  ]
+}
