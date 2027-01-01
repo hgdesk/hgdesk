@@ -44,7 +44,7 @@
     "@cantoo/fontkit": "^2.0.12",
     "@cantoo/pdf-lib": "^2.11.1",
     "@rhwp/editor": "0.8.7",
-    "dompurify": "^3.5.2",
+    "dompurify": "^3.5.3",
     "fflate": "^0.8.4",
     "marked": "^18.4.4",
     "pdfjs-dist": "^6.5.438",

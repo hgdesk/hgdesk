@@ -15,7 +15,7 @@ export const SOURCE_URL = 'https://github.com/hgdesk/hgdesk'
 
 // 함께 쓰는 판. 한글·워드 편집기나 엑셀 엔진, 공유/live.js 를 바꿔 올릴 때 1 올린다. 같은 방에 판이 다른 사람이 섞이면 옛 판에게 새로고침하라고 한다
 // 전 것으로 되돌려 올릴 때도 줄이지 말고 1 올린다
-export const LIVE_VERSION = 2
+export const LIVE_VERSION = 3
 
 // 읽는 방법(읽기/ 폴더)을 고치면 1 올린다. 그러면 기억해 둔 결과를 버리고 다시 읽는다
 export const READ_VERSION = 1
