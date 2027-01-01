@@ -319,6 +319,8 @@ summary span{flex:none;margin-left:auto;font-weight:400;color:var(--muted)}
 .dlg .hung li>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dlg .hung select{width:auto;padding:4px 8px}
 .dlg .hung small{font-size:14px;color:var(--muted)}
+.dlg .get{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dlg .get a{flex:none;padding:7px 14px;border:1px solid var(--line);border-radius:6px;color:var(--ink);text-decoration:none}
 .dlg .way{display:flex;gap:20px}
 .dlg .way label{display:flex;align-items:center;gap:8px;font-weight:400}
 .dlg .way input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--blue)}

@@ -6,7 +6,7 @@ import { Kind } from '../목록/Row.jsx'
 import { askFonts, makePdf } from '../PDF저장/make.js'
 import { getState } from '../폴더/store.js'
 import { editingAny } from '../새로쓰기/drafts.js'
-import { give, look, open, save, SITES } from './hand.js'
+import { give, look, open, save, SITES, STORE } from './hand.js'
 
 const LAST = 'hgdesk-mail-site' // 지난번에 고른 메일
 const keyOf = (f) => [f.fid, ...f.dir, f.name].join('/')
@@ -30,6 +30,13 @@ export default function Mail({ files, onClose }) {
     look().then((x) => { if (!gone) setExt(x) })
     return () => { gone = true }
   }, [])
+  // 웹 스토어에서 설치하고 돌아오면 바로 쓴다(설치하면 열려 있던 화면에도 들어온다)
+  useEffect(() => {
+    if (ext !== null) return undefined
+    const back = () => look().then((x) => { if (x && !lock.current) { setExt(x); setTip({}); saved.current = false } })
+    window.addEventListener('focus', back)
+    return () => window.removeEventListener('focus', back)
+  }, [ext])
 
   const put = (next) => {
     setList(next)
@@ -122,7 +129,7 @@ export default function Mail({ files, onClose }) {
         ))}
         {!list.length && <li>없음</li>}
       </ul></Tip></div>
-      {ext === null && <p>받은 파일을 메일쓰기에 끌어다 첨부해 주세요</p>}
+      {ext === null && <><p>받은 파일을 메일쓰기에 끌어다 첨부해 주세요</p><p className="get">설치하면 자동으로 첨부됩니다<a href={STORE} target="_blank" rel="noreferrer">확장 프로그램 설치</a></p></>}
     </Dialog>
   )
 }

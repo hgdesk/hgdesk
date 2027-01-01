@@ -51,6 +51,7 @@ await ready()
 await btn('메일첨부').click()
 await inDlg('파일 받고 메일 열기').waitFor()
 ok('없으면 받아서 첨부하라고 알림', (await dlg.innerText()).includes('받은 파일을 메일쓰기에 끌어다 첨부해 주세요') && await dlg.getByLabel('네이버').isChecked())
+ok('웹 스토어로 가는 설치 단추', await dlg.getByRole('link', { name: '확장 프로그램 설치' }).getAttribute('href') === 'https://chromewebstore.google.com/detail/gjcbadjhnopenpkpmigpppnhmmkmapla')
 await shot('메일_확장없음')
 // 제목이 길어도 줄이 창 밖으로 나가지 않는다(12/30)
 const wide = await dlg.evaluate((d) => {
@@ -71,6 +72,15 @@ await dlg.waitFor({ state: 'detached' })
 await page.waitForTimeout(500)
 ok('원래 파일 그대로 한 번만 받음', JSON.stringify(await Promise.all(downs)) === JSON.stringify([['회의 1.hwpx', orig('회의 1.hwpx')]]), JSON.stringify(await Promise.all(downs)))
 ok('네이버 메일쓰기를 엶', (await opened()).at(-1) === 'https://mail.naver.com/v2/new', (await opened()).join())
+
+// 창을 열어 둔 채 설치하고 돌아오면 바로 [메일 열기]로
+await btn('메일첨부').click()
+await inDlg('파일 받고 메일 열기').waitFor()
+await ext(true)
+await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+await inDlg('메일 열기').waitFor()
+ok('설치하고 돌아오면 안내가 사라짐', await dlg.locator('.get').count() === 0)
+await inDlg('취소').click()
 
 // 있음: 여러 개 골라 하나 빼고, 하나는 PDF 로
 await ext(true)

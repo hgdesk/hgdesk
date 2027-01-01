@@ -1,5 +1,6 @@
 // 메일 회사의 메일쓰기로 파일 보내기. 확장 프로그램(extension/)이 있으면 맡기고, 없으면 내려받고 메일쓰기만 연다
 const HEAD = 'hgdesk-mail'
+export const STORE = 'https://chromewebstore.google.com/detail/gjcbadjhnopenpkpmigpppnhmmkmapla'
 export const SITES = { naver: '네이버', daum: '다음', gmail: '지메일' }
 const URLS = {
   naver: () => 'https://mail.naver.com/v2/new',
