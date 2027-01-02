@@ -27,8 +27,8 @@ export default function Home() {
   return (
     <main className="home">
       <div>
-        <h1>{APP_NAME}<small className="beta">시험판</small></h1>
-        <p>내 폴더에 있는 한글(hwp, hwpx), 엑셀(xls, xlsx), 워드(doc, docx), PDF, md 문서를 한곳에서 찾고 고칩니다.<br />문서에 초대해 함께 작성하세요. 시험판이니 중요한 문서는 사본을 따로 두고 쓰세요.</p>
+        <h1>{APP_NAME}</h1>
+        <p>내 폴더에 있는 한글(hwp, hwpx), 엑셀(xls, xlsx), 워드(doc, docx), PDF, md 문서를 한곳에서 찾고 고칩니다.<br />문서에 초대해 함께 작성하세요.</p>
         <section className="team">
           <div><h2>공동작업</h2><p>한글(hwp, hwpx), 엑셀(xlsx), 워드(docx) 문서를 다섯 명까지 실시간으로 함께 고치고 대화합니다.</p></div>
           <div className="desks" aria-hidden="true" dangerouslySetInnerHTML={{ __html: TEAM }} />

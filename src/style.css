@@ -155,7 +155,6 @@ summary span{flex:none;margin-left:auto;font-weight:400;color:var(--muted)}
 .home{position:absolute;inset:0;overflow:auto;display:grid;place-items:safe center;padding:32px;background:#fff}
 .home h1{font-size:24px;color:var(--navy)}
 .home p{margin:0;color:var(--muted)}
-.beta{padding:2px 9px;border-radius:6px;background:var(--blue-tint);color:var(--blue);font-size:14px;font-weight:600;line-height:1.5}
 .home h1{display:flex;align-items:center;gap:10px}
 .home>div>p{margin-top:10px;color:var(--ink)}
 .home>div{width:min(1080px,100%)}

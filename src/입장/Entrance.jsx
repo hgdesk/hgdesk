@@ -85,7 +85,7 @@ export default function Entrance({ foot, into, onIn }) {
   return (
     <div className={'enter' + (into ? ' into' : '') + (going ? ' going' : '')} ref={box}>
       <div className="enter-row" aria-hidden="true"><div className="cam" dangerouslySetInnerHTML={{ __html: ART }} /></div>
-      <header><span><img src="/favicon.svg" alt="" />한결데스크<small className="beta">시험판</small></span><nav><a href={SOURCE_URL} target="_blank" rel="noreferrer">소스</a><a href="/privacy" target="_blank">개인정보 처리방침</a></nav></header>
+      <header><span><img src="/favicon.svg" alt="" />한결데스크</span><nav><a href={SOURCE_URL} target="_blank" rel="noreferrer">소스</a><a href="/privacy" target="_blank">개인정보 처리방침</a></nav></header>
       <main>
         <div className="enter-say"><h1>모든 파일을 브라우저 하나에서</h1><p>한글(hwp, hwpx), 엑셀(xls, xlsx), 워드(doc, docx), PDF, md를 한곳에서 열어 보고 바로 고칩니다.</p><p>문서에 초대해 실시간으로 공동작업하세요.</p></div>
         <div className="enter-go">{foot}</div>

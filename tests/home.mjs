@@ -60,7 +60,7 @@ await page.waitForTimeout(1500)
 const l0 = await locks()
 
 if (PART === '1') {
-  ok('처음에는 메인 화면', await home.isVisible() && (await home.locator('h1').innerText()).replace(/\s+/g, ' ') === '한결데스크 시험판' && (await home.innerText()).includes('시험판이니 중요한 문서는 사본을 따로 두고 쓰세요') && await home.locator('ul li').count() === 9 && (await home.locator('.team').innerText()).startsWith('공동작업') && await home.locator('.team ol li').count() === 3)
+  ok('처음에는 메인 화면', await home.isVisible() && (await home.locator('h1').innerText()).replace(/\s+/g, ' ') === '한결데스크' && await home.locator('ul li').count() === 9 && (await home.locator('.team').innerText()).startsWith('공동작업') && await home.locator('.team ol li').count() === 3)
   ok('연 파일이 없음', !await page.locator('.list [aria-current]').count() && !(await page.locator('.bar').innerText()).trim() && await kept() === 0)
   await shot('메인')
 
