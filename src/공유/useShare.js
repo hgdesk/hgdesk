@@ -7,7 +7,7 @@ import { save as download } from '../메일/hand.js'
 import { changes } from '../새로쓰기/DraftBar.jsx'
 import { dropDraft } from '../새로쓰기/drafts.js'
 import { allowWrite, getState, scan } from '../폴더/store.js'
-import { afresh, begin, end, fileOf, find, forget, getShares, giveUp, keyOf, leave, loadShares, MAX, onGone, sits, subscribe, titleOf, toFolder } from './shares.js'
+import { afresh, begin, end, fileOf, find, forget, getShares, giveUp, keyOf, leave, loadShares, MAX, onGone, save, sits, subscribe, tail, titleOf, toFolder } from './shares.js'
 
 export const NAME = 'hgdesk-name' // 지난번에 넣은 내 이름
 
@@ -17,6 +17,7 @@ export const why = (e) => ({
   STALE: '새로고침한 뒤 다시 눌러 주세요', OLD: '다른 사람이 쓰고 있어 끝내지 못했습니다. 잠시 뒤 다시 눌러 주세요', GONE: '이미 나간 사람입니다', NOTOPEN: '문서가 다 열린 뒤 다시 눌러 주세요',
 })[e.message] || '하지 못했습니다. 다시 눌러 주세요'
 
+export const RISKY = { title: '그래도 공동작업을 시작할까요?', text: '저장하면 모양이 달라질 수 있는 문서입니다', yes: '시작' }
 const SETTLE = 5e3 // 마감 바로 앞에 친 글들이 서로 닿기를 기다리는 동안
 
 // openId = 연 문서(공동작업의 문서는 share:번호), go(id) = 문서를 연다, again() = 연 문서를 다시 열어 본다, views() = { draft: 고치는 문서의 화면, live(형식): 공동작업 문서의 화면 }, mail(key) = 메일첨부 창을 연다
@@ -27,6 +28,7 @@ export function useShare({ openId, draft, go, again, views, mail }) {
   const [busy, setBusy] = useState(false)
   const [waiting, setWaiting] = useState('') // 허락을 기다리는 창을 띄운 번호
   const [still, setStill] = useState(null) // 마감이 지난 문서. 보기로만 연다 { no, n, bytes, lost }
+  const [loaded, setLoaded] = useState(false)
   const work = useRef(false)
 
   const no = openId.startsWith('share:') ? openId.slice(6) : ''
@@ -52,7 +54,7 @@ export function useShare({ openId, draft, go, again, views, mail }) {
   useEffect(() => { latest.current = { openId, go, again, mail, still } })
 
   useEffect(() => {
-    loadShares().then(() => setWaiting(getShares().find((x) => x.state === 'wait')?.no || '')).catch(() => toast('공동작업을 불러오지 못했습니다. 새로고침해 주세요'))
+    loadShares().then(() => setWaiting(getShares().find((x) => x.state === 'wait')?.no || '')).catch(() => toast('공동작업을 불러오지 못했습니다. 새로고침해 주세요')).finally(() => setLoaded(true))
     return onGone((x, how) => {
       const at = latest.current
       const left = find(x.no) // 못 올린 글이 있어 남겨 둔 것
@@ -113,7 +115,7 @@ export function useShare({ openId, draft, go, again, views, mail }) {
     const d = await views().draft.flush(draft.id)
     if (d.dirty || !d.saved) return setTip(d.id)
     if (d.bytes.length > MAX) throw new Error('BIG')
-    if (d.ext.startsWith('hwp') && !d.fine && await changes(d) && !await sure({ title: '그래도 공동작업을 시작할까요?', text: '저장하면 모양이 달라질 수 있는 문서입니다', yes: '시작' })) return false
+    if (d.ext.startsWith('hwp') && !d.fine && await changes(d) && !await sure(RISKY)) return false
     return setBox({ kind: 'begin', name: d.saved.name })
   })
   const start = ({ name, task, due }) => doing(async () => {
@@ -126,6 +128,29 @@ export function useShare({ openId, draft, go, again, views, mail }) {
     go('share:' + n)
     await dropDraft(d.id).catch(() => {})
     setBox({ kind: 'panel', no: n })
+    return true
+  })
+
+  // 휴대폰에서 고른 파일로 시작한다. 넣을 폴더가 없으니 마치면 [내보내기]로 꺼낸다
+  const startFile = ({ name, due, file: { bytes, ...file } }) => doing(async () => {
+    localStorage.setItem(NAME, name)
+    navigator.storage?.persist?.().catch(() => {}) // 휴대폰이 자리를 비울 때 이 문서를 지우지 않게 부탁한다
+    go('share:' + await begin({ name, task: bare(file.name).slice(0, 40), due, file, bytes }))
+    return true
+  })
+  // 휴대폰의 [내보내기]. 지금 문서 { f: 파일, n: 몇 번째 고친 것까지 들었나, lost }
+  const pack = async () => {
+    const { bytes, n, lost } = await grab(no, find(no).linked)
+    return { f: fileOf(s, bytes), n, lost }
+  }
+  const packed = (n) => { if (s?.owner && n !== undefined) save(no, { synced: n }) }
+  // 휴대폰의 [끝내기]. 내보내지 않은 것이 있으면 알린다
+  const wipe = (n) => doing(async () => {
+    const at = await tail(n)
+    const text = `${find(n).synced < at ? '내보내지 않은 내용이 있습니다. ' : ''}올린 문서와 대화가 지워지고 되살릴 수 없습니다`
+    if (!await sure({ title: '공동작업을 끝낼까요?', text, yes: '끝내기', danger: true })) return false
+    await end(n, at)
+    toast('공동작업을 끝냈습니다')
     return true
   })
 
@@ -146,7 +171,7 @@ export function useShare({ openId, draft, go, again, views, mail }) {
   // [저장]과 Ctrl+S. 초대받은 사람은 저장할 폴더가 없다
   const keep = () => {
     if (state === 'over' || state === 'lost') return apart()
-    if (!s.owner) return toast('쓰는 대로 저장됩니다')
+    if (!s.place) return toast('쓰는 대로 저장됩니다')
     return doing(async () => { saved(await settle(no)); return true })
   }
   const folder = (n) => doing(async () => { saved(await settle(n, true)); return true })
@@ -154,7 +179,7 @@ export function useShare({ openId, draft, go, again, views, mail }) {
   const close = async (to) => {
     const sit = sits.get(no)
     const may = async () => await find(no).place.root.queryPermission?.({ mode: 'readwrite' }) !== 'prompt' // 닫으면서 허락을 묻지는 않는다
-    if (s?.owner && !s.over && !s.lost && (frozen || (sit && s.linked)) && await may()) {
+    if (s?.place && !s.over && !s.lost && (frozen || (sit && s.linked)) && await may()) {
       const r = await doing(() => settle(no))
       if (r?.apart || r?.other) saved(r) // 새 파일이 생겼으면 알린다
     }
@@ -228,7 +253,7 @@ export function useShare({ openId, draft, go, again, views, mail }) {
   })
 
   return {
-    shares, no, s, state, doc, still: look, busy, box, setBox, waiting, setWaiting, open, press, start, keep, close, folder, fresh, stop, quit, take, apart, refresh, cancel: () => { giveUp(); setBox(null) },
+    shares, loaded, startFile, pack, packed, wipe, no, s, state, doc, still: look, busy, box, setBox, waiting, setWaiting, open, press, start, keep, close, folder, fresh, stop, quit, take, apart, refresh, cancel: () => { giveUp(); setBox(null) },
     tip: tip && tip === draft?.id && (draft.dirty || !draft.saved) ? '저장한 뒤 눌러 주세요' : '',
     load: async () => ({ bytes: await bytes(), draft: true, n: 1, of: 1, name: bare(s.file.name) }),
   }

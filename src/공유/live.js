@@ -128,6 +128,7 @@ export async function join(no, ed, { onDead, onCover }) {
   // 고친 것들. 한꺼번에 온 것은 한꺼번에
   async function put(list) {
     const rows = []
+    let others = false
     for (const m of list) {
       const at = rows.at(-1)?.n ?? last()
       if (m.n <= at) continue
@@ -141,6 +142,7 @@ export async function join(no, ed, { onDead, onCover }) {
         mine.last = Math.max(mine.last, m.id)
         if (s().full) set(no, { full: false })
       }
+      else others = true
       rows.push({ n: m.n, t })
     }
     if (!rows.length) return
@@ -149,6 +151,7 @@ export async function join(no, ed, { onDead, onCover }) {
     await kept(keep.addOps(no, rows))
     if (!opened) return
     await ask('put', { ops: rows.map((x) => x.t) })
+    if (others && !s().stirred) set(no, { stirred: true }) // 남이 고쳤다. 휴대폰의 [문서] 탭에 표시한다
     if (last() - base.n > (ed.lots || LOTS) || heavy > HEAVY) lift(true)
   }
   async function turn(m) {

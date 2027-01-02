@@ -10,8 +10,8 @@ const ROW = [0, 1, 2].flatMap((r) => DESKS.map((d, i) => ({ d, x: r * LOOP + DES
 const ART = ROW.map(({ d }) => `<svg width="${d.w}" height="${H}" viewBox="0 ${-UP} ${d.w} ${H}">${d.svg}</svg>`).join('')
 const ease = (x) => x < .5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2
 
-// foot = 단추 자리에 둘 것, into = 들어간다(뒤에 놓인 앱이 모니터 속에서 커져 나온다), onIn = 다 들어갔을 때
-export default function Entrance({ foot, into, onIn }) {
+// say = 설명 자리에 둘 것(없으면 PC 의 설명), foot = 단추 자리에 둘 것, into = 들어간다(뒤에 놓인 앱이 모니터 속에서 커져 나온다), onIn = 다 들어갔을 때
+export default function Entrance({ say, foot, into, onIn }) {
   const box = useRef(null)
   const start = useRef(null)
   const done = useRef(onIn)
@@ -87,7 +87,7 @@ export default function Entrance({ foot, into, onIn }) {
       <div className="enter-row" aria-hidden="true"><div className="cam" dangerouslySetInnerHTML={{ __html: ART }} /></div>
       <header><span><img src="/favicon.svg" alt="" />한결데스크</span><nav><a href={SOURCE_URL} target="_blank" rel="noreferrer">소스</a><a href="/privacy" target="_blank">개인정보 처리방침</a></nav></header>
       <main>
-        <div className="enter-say"><h1>모든 파일을 브라우저 하나에서</h1><p>한글(hwp, hwpx), 엑셀(xls, xlsx), 워드(doc, docx), PDF, md를 한곳에서 열어 보고 바로 고칩니다.</p><p>문서에 초대해 실시간으로 공동작업하세요.</p></div>
+        <div className="enter-say">{say || <><h1>모든 파일을 브라우저 하나에서</h1><p>한글(hwp, hwpx), 엑셀(xls, xlsx), 워드(doc, docx), PDF, md를 한곳에서 열어 보고 바로 고칩니다.</p><p>문서에 초대해 실시간으로 공동작업하세요.</p></>}</div>
         <div className="enter-go">{foot}</div>
       </main>
     </div>

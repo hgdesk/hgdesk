@@ -13,6 +13,7 @@
     "test:share": "node tests/shareAll.mjs",
     "test:share-excel": "node tests/shareExcel.mjs 1 && node tests/shareExcel.mjs 2 && node tests/shareExcel.mjs 3 && node tests/shareExcel.mjs 4 && node tests/shareExcel.mjs 5",
     "test:share-word": "node tests/shareWord.mjs 1 && node tests/shareWord.mjs 2 && node tests/shareWord.mjs 3 && node tests/shareWord.mjs 4 && node tests/shareWord.mjs 5 && node tests/shareWord.mjs 6 && node tests/shareWord.mjs 7",
+    "test:phone": "node tests/phone.mjs 1 && node tests/phone.mjs 2 && node tests/phone.mjs 3 && node tests/phone.mjs 4 && node tests/phone.mjs 5",
     "test:room": "node --test tests/room.test.mjs",
     "test:word": "node tests/word.mjs 1 && node tests/word.mjs 2 && node tests/word.mjs 3",
     "test:word-edit": "node tests/wordEdit.mjs 1 && node tests/wordEdit.mjs 2 && node tests/wordEdit.mjs 3 && node tests/wordEdit.mjs 4 && node tests/wordEdit.mjs 5 && node tests/wordEdit.mjs 6 && node tests/wordEdit.mjs 7",

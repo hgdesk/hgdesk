@@ -11,6 +11,7 @@ const TEXT = {
   missed: `마감이 지나 합칠 수 없습니다. ${APART}`,
   late: '마감이 지나 볼 수만 있습니다',
   mine: '마감이 지났습니다. [끝내기]를 누르면 내 폴더에 저장됩니다',
+  out1: '마감이 지났습니다. [내보내기]를 눌러 파일로 저장해 주세요', // 휴대폰. 넣을 폴더가 없다
 }
 export const banded = (x) => x.state in TEXT
 
@@ -19,7 +20,7 @@ export default function Band({ x }) {
   const { state, s, busy } = x
   return (
     <div className="band" role="status">
-      <span>{TEXT[state === 'over' && s.over === 'no' ? 'out' : state === 'lost' && s.late ? 'missed' : state === 'late' && s.owner ? 'mine' : state]}</span>
+      <span>{TEXT[state === 'over' && s.over === 'no' ? 'out' : state === 'lost' && s.late ? 'missed' : state === 'late' && s.owner ? s.place ? 'mine' : 'out1' : state]}</span>
       {state === 'old' && <button className="primary" onClick={x.refresh} disabled={busy}>새로고침</button>}
       {(state === 'over' || state === 'lost') && <button className="primary" onClick={x.apart} disabled={busy}>따로 저장</button>}
     </div>

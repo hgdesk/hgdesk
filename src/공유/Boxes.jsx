@@ -13,20 +13,21 @@ const lastName = () => localStorage.getItem(NAME) || ''
 const ends = () => { const d = new Date(); return Array.from({ length: 8 }, (_, i) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + i + 1).getTime() - 1) }
 const usual = (list) => list.find((t, i) => i >= 3 && new Date(t).getDay() % 6)
 
-export function Begin({ x }) {
+// phone = 휴대폰. 파일 이름이 곧 할 일이고, 마감은 가장 멀리 둔다
+export function Begin({ x, phone }) {
   const [name, setName] = useState(lastName)
   const [task, setTask] = useState('')
   const [days] = useState(ends)
-  const [due, setDue] = useState(() => usual(days))
+  const [due, setDue] = useState(() => (phone ? days.at(-1) : usual(days)))
   const [tried, setTried] = useState(false)
-  const go = () => { setTried(true); if (task.trim() && name.trim()) x.start({ name: name.trim(), task: task.trim(), due }) }
+  const go = () => { setTried(true); if ((phone || task.trim()) && name.trim()) x.start({ name: name.trim(), task: task.trim(), due }) }
   return (
     <Dialog title="공동작업 시작" onClose={x.cancel} busy={x.busy} onSubmit={go}
       foot={<><button type="button" onClick={x.cancel} disabled={x.busy}>취소</button><button className="primary" disabled={x.busy}>{x.busy ? '올리는 중' : '시작'}</button></>}>
       <p>{x.box.name}</p>
-      <label>할 일<span className="f"><Tip text={tried && !task.trim() ? '할 일을 입력해 주세요' : ''}><input data-first="" value={task} maxLength={40} onChange={(e) => setTask(e.target.value)} /></Tip></span></label>
+      {!phone && <label>할 일<span className="f"><Tip text={tried && !task.trim() ? '할 일을 입력해 주세요' : ''}><input data-first="" value={task} maxLength={40} onChange={(e) => setTask(e.target.value)} /></Tip></span></label>}
       <label>마감<select value={due} onChange={(e) => setDue(+e.target.value)}>{days.map((t) => <option key={t} value={t}>{dayOf(t)}</option>)}</select></label>
-      <label>내 이름<span className="f"><Tip text={tried && task.trim() && !name.trim() ? NEED : ''}><input value={name} maxLength={20} onChange={(e) => setName(e.target.value)} /></Tip></span></label>
+      <label>내 이름<span className="f"><Tip text={tried && (phone || task.trim()) && !name.trim() ? NEED : ''}><input {...(phone ? { 'data-first': '' } : {})} value={name} maxLength={20} onChange={(e) => setName(e.target.value)} /></Tip></span></label>
       <p>문서와 대화를 잠가서 인터넷에 맡깁니다</p>
     </Dialog>
   )
@@ -102,10 +103,10 @@ export function End({ x, at }) {
 
 const digits = (t) => t.replace(/\D/g, '').slice(0, 9)
 
-// onDone(번호) = 신청했거나 이미 들어가 있는 문서
-export function Enter({ onDone, onClose }) {
-  const [no, setNo] = useState('')
-  const [name, setName] = useState(lastName)
+// onDone(번호) = 신청했거나 이미 들어가 있는 문서, from = 초대 주소에 든 { no, name }
+export function Enter({ from, onDone, onClose }) {
+  const [no, setNo] = useState(from?.no || '')
+  const [name, setName] = useState(() => from?.name || lastName())
   const [tried, setTried] = useState(false)
   const [bad, setBad] = useState('') // 없는 번호
   const [busy, setBusy] = useState(false)
@@ -158,7 +159,7 @@ export function Knocks({ x }) {
     return (
       <div className="knock" role="alert">
         <p>「{titleOf(old)}」 공동작업이 {dayOf(old.room.ends)}에 지워집니다</p>
-        <div><button onClick={() => setLater([...later, old.no])}>나중에</button><button className="primary" onClick={() => x.folder(old.no)} disabled={x.busy}>내 폴더에 저장</button></div>
+        <div><button onClick={() => setLater([...later, old.no])}>나중에</button><button className="primary" onClick={() => x.folder(old.no)} disabled={x.busy}>{old.place ? '내 폴더에 저장' : '문서 열기'}</button></div>
       </div>
     )
   }

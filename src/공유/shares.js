@@ -146,7 +146,7 @@ export function docOf(no, ver) {
 // 공동작업 시작. 답을 못 받고 다시 누르면 같은 것을 다시 보내 방이 둘 생기지 않는다
 let making = null
 export async function begin({ name, file, task, due, place, bytes }) {
-  const at = [place.fid, ...place.dir, place.target.name, await print(bytes)].join('/')
+  const at = [...(place ? [place.fid, ...place.dir, place.target.name] : [file.name]), await print(bytes)].join('/') // 휴대폰에는 폴더가 없어 place 도 없다
   if (making && making.at !== at) giveUp()
   making ??= { at, no: newNo(), owner: true, id: random(16), token: random(32), save: random(16), key: await newKey(), ...await newPair() }
   let v
@@ -218,11 +218,18 @@ export async function leave(no) {
   await forget(no)
   await call(s, 'POST', 'people', JSON.stringify({ id: s.id, to: 'no' })).catch(() => {})
 }
-// 끝내기. 내 폴더에 저장한 것이 최신일 때만 끝난다. 그 사이 누가 더 고쳤으면 OLD 오류
-export async function end(no) {
+// 지금 몇 번째 고친 것까지 있나
+export async function tail(no) {
+  const v = await call(find(no), 'GET', 'state')
+  await got(no, v)
+  if (v.state !== 'in') throw new Error('END')
+  return v.n
+}
+// 끝내기. 내 폴더에 저장한 것(n)이 최신일 때만 끝난다. 그 사이 누가 더 고쳤으면 OLD 오류
+export async function end(no, n = find(no).synced) {
   hush(no) // 내가 끝낸 것을 「끝났다」는 소식으로 다시 듣지 않게
   try {
-    await call(find(no), 'POST', 'end', JSON.stringify({ n: find(no).synced }))
+    await call(find(no), 'POST', 'end', JSON.stringify({ n }))
   } catch (e) {
     if (e.room) await got(no, e.room)
     if (e.message !== 'END') { hear(no); throw e }

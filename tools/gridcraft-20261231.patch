@@ -14341,7 +14341,7 @@ index cfa4363a..6f69173c 100644
          && range_in_pane(clip.range, rows, cols)
      {
 diff --git a/crates/ui-egui/src/grid/show.rs b/crates/ui-egui/src/grid/show.rs
-index 0d077540..f3cd0c43 100644
+index 0d077540..1ad01f7a 100644
 --- a/crates/ui-egui/src/grid/show.rs
 +++ b/crates/ui-egui/src/grid/show.rs
 @@ -1,6 +1,6 @@
@@ -14352,7 +14352,23 @@ index 0d077540..f3cd0c43 100644
  use super::geo::Geo;
  use super::interact::{interact, paint_freeze_handles};
  use super::menus::{context_menu, error_check_tag, fill_menu, fill_options_tag, filter_menu, header_menu, object_menu};
-@@ -391,9 +391,15 @@ fn show_grid_interactions(
+@@ -89,7 +89,14 @@ pub fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
+     if (resp.hovered() || resp.contains_pointer()) && !crate::text_box::contains_pointer(app, ui.ctx()) {
+         if zoom_delta != 1.0 {
+             // egui's zoom factor is e^(speed × points); one notch is `line_scroll_speed` points.
+-            let notch = ui.ctx().options(|o| o.input_options.scroll_zoom_speed * o.input_options.line_scroll_speed);
++            // Two fingers give the ratio they spread by, which has nothing to do with those points
++            // (on the web a notch is 8 of them, so a pinch went five times too far); the ladder has
++            // four steps per doubling.
++            let notch = if ui.input(|i| i.multi_touch().is_some()) {
++                std::f32::consts::LN_2 / 4.0
++            } else {
++                ui.ctx().options(|o| o.input_options.scroll_zoom_speed * o.input_options.line_scroll_speed)
++            };
+             let turned = zoom_delta.ln() / notch;
+             let mut zooming = WheelZoom::at(app, place, sh.zoom, now);
+             if now - zooming.time > WHEEL_ZOOM_IDLE {
+@@ -391,9 +398,15 @@ fn show_grid_interactions(
              app.grid.touch_pan = false;
          }
      } else {
@@ -14369,7 +14385,7 @@ index 0d077540..f3cd0c43 100644
      // A form button can switch windows and swap GridState; the old popup and geometry belong to the outgoing window.
      if app.session.active_window() != window {
          return;
-@@ -406,12 +412,17 @@ fn show_grid_interactions(
+@@ -406,12 +419,17 @@ fn show_grid_interactions(
      if app.editor.as_ref().is_some_and(|e| !e.from_formula_bar) {
          in_cell_editor(app, ui, geo, sh, wb);
      }
@@ -14387,7 +14403,7 @@ index 0d077540..f3cd0c43 100644
      fill_options_tag(app, ui, geo, sh);
      object_menu(app, ui);
      error_check_tag(app, ui, geo, sh);
-@@ -436,6 +447,21 @@ fn update_zoom_glide(app: &mut SheetApp, ui: &egui::Ui, place: (u64, usize), zoo
+@@ -436,6 +454,21 @@ fn update_zoom_glide(app: &mut SheetApp, ui: &egui::Ui, place: (u64, usize), zoo
  }
  
  /// Normal view: up to four panes (frozen rows/columns), each painted with its own clip.
@@ -14409,7 +14425,7 @@ index 0d077540..f3cd0c43 100644
  struct PanesInput<'a> {
      app: &'a SheetApp,
      painter: &'a Painter,
-@@ -840,6 +866,7 @@ pub(crate) fn paint_overlays(input: OverlayInput<'_>) {
+@@ -840,6 +873,7 @@ pub(crate) fn paint_overlays(input: OverlayInput<'_>) {
              p.add(egui::Shape::convex_polygon(vec![to, to - d * 9.0 + n * 4.0, to - d * 9.0 - n * 4.0], colour, Stroke::NONE));
          }
      }
@@ -18513,10 +18529,10 @@ index a30ca164..9d443fa4 100644
      /// The File tab's Backstage view, when open (UI-only; replaces the ribbon, grid and tabs).
 diff --git a/crates/ui-egui/src/live.rs b/crates/ui-egui/src/live.rs
 new file mode 100644
-index 00000000..3e8eb921
+index 00000000..8377a3ec
 --- /dev/null
 +++ b/crates/ui-egui/src/live.rs
-@@ -0,0 +1,599 @@
+@@ -0,0 +1,624 @@
 +//! Working together: this window's side of a workbook several people edit at once.
 +//!
 +//! The host page carries what is sent ([`SheetApp::live_out`]) to a server that puts everyone's
@@ -18555,12 +18571,18 @@ index 00000000..3e8eb921
 +/// How often to see whether what held others' entries back is over.
 +const HELD_MS: f64 = 100.0;
 +
++/// How long a menu may hold others' entries back with nobody touching anything. Then it closes:
++/// left open, it would keep the workbook as it was for good.
++const MENU_MS: f64 = 15_000.0;
++
 +/// The shared workbook in the active window.
 +pub struct Together {
 +    doc: u64,
 +    pub peers: Vec<Peer>,
 +    /// Entries that have come and are not in the workbook yet; the first is number `from`.
 +    held: Vec<Entry>,
++    /// Since when nothing was touched while they were held back.
++    still: Option<f64>,
 +    from: u64,
 +    /// For the host, the oldest first.
 +    out: Vec<Json>,
@@ -18794,6 +18816,7 @@ index 00000000..3e8eb921
 +            doc,
 +            peers: Vec::new(),
 +            held: Vec::new(),
++            still: None,
 +            from: open.at + 1,
 +            out: Vec::new(),
 +            unsent_since: None,
@@ -19044,13 +19067,31 @@ index 00000000..3e8eb921
 +            || egui::Popup::is_any_open(ctx)
 +    }
 +
++    fn live_close_menus(&mut self, ctx: &Context) {
++        let g = &mut self.grid;
++        (g.context_menu, g.header_menu, g.filter_menu, g.fill_menu) = (None, None, None, None);
++        (g.object_menu, g.list_picker, g.quick_analysis.open) = (None, None, None);
++        egui::Popup::close_all(ctx);
++    }
++
 +    /// Puts what came into the workbook. Returns in how long to look again.
 +    fn live_take_in(&mut self, ctx: &Context, now: f64) -> f64 {
 +        if self.live.as_ref().is_none_or(|t| t.held.is_empty()) {
 +            return f64::INFINITY;
 +        }
 +        if self.live_hands_full(ctx) {
-+            return HELD_MS;
++            let touched = ctx.input(|i| !i.events.is_empty() || i.pointer.any_down());
++            let since = self.live.as_mut().map_or(now, |t| *if touched { t.still.insert(now) } else { t.still.get_or_insert(now) });
++            if now - since < MENU_MS {
++                return HELD_MS;
++            }
++            self.live_close_menus(ctx);
++            if self.live_hands_full(ctx) {
++                return HELD_MS;
++            }
++        }
++        if let Some(t) = self.live.as_mut() {
++            t.still = None;
 +        }
 +        let list = self.live.as_mut().map(|t| std::mem::take(&mut t.held)).unwrap_or_default();
 +        let before = self.session.live().filter(|l| l.waiting() > 0).map(Live::kept);
@@ -23615,10 +23656,10 @@ index 8d0d4c2f..e6c644ae 100644
  fn ascii_text_still_seeds_editor_no_regression() {
 diff --git a/crates/ui-egui/tests/it/live.rs b/crates/ui-egui/tests/it/live.rs
 new file mode 100644
-index 00000000..b216756b
+index 00000000..af168184
 --- /dev/null
 +++ b/crates/ui-egui/tests/it/live.rs
-@@ -0,0 +1,311 @@
+@@ -0,0 +1,330 @@
 +//! Several people on one workbook, each in a window of their own: what one is in the middle of
 +//! goes on while the others' changes come in.
 +
@@ -23809,6 +23850,25 @@ index 00000000..b216756b
 +    r.people[0].state_mut().grid.header_menu = None;
 +    r.people[0].run_steps(2);
 +    assert!(!first(&r));
++}
++
++/// A menu someone walked away from doesn't keep the others' changes out for good.
++#[test]
++fn a_forgotten_menu_closes_for_changes() {
++    let mut r = room(&[("A1", "1")]);
++    r.people[0].state_mut().grid.context_menu = Some(egui::pos2(300.0, 400.0));
++    r.run(1, "cell.set", json!({"cell": "E4", "input": "24"}));
++    r.settle();
++    let menu = |r: &Room| r.people[0].state().grid.context_menu.is_some();
++    let tick = |r: &mut Room, later: f64| {
++        let ctx = r.people[0].ctx.clone();
++        r.people[0].state_mut().live_tick(&ctx, gridcraft_ui_egui::monotonic_ms() + later);
++    };
++    tick(&mut r, 10_000.0);
++    assert!(menu(&r), "ten seconds is not long");
++    tick(&mut r, 20_000.0);
++    assert!(!menu(&r));
++    assert_eq!(r.cell("E4"), "24");
 +}
 +
 +/// The workbook is opened again from a newer file while someone types.
@@ -24051,6 +24111,43 @@ index 607aa108..f05b628c 100644
      let cell = painted(Role::Link, "B2");
      assert_eq!(cell.galley.job.sections[0].format.font_id.family, egui::FontFamily::Name(theme::UI_BOLD.into()));
  }
+diff --git a/crates/ui-egui/tests/it/wheel_zoom.rs b/crates/ui-egui/tests/it/wheel_zoom.rs
+index 727e5502..704318f4 100644
+--- a/crates/ui-egui/tests/it/wheel_zoom.rs
++++ b/crates/ui-egui/tests/it/wheel_zoom.rs
+@@ -299,3 +299,32 @@ fn trace_arrows_stay_through_a_wheel_zoom() {
+     h.state_mut().run("cell.set", json!({"cell": "B2", "input": "2"})).unwrap();
+     assert!(!current(&h), "an edit removes them");
+ }
++
++/// Spreads two fingers from `from` to `to` points apart over the grid.
++fn pinch(h: &mut Harness, from: f32, to: f32) {
++    let middle = h.state().grid.rect.unwrap().center();
++    let fingers = |h: &mut Harness, phase: TouchPhase, apart: f32| {
++        for (id, side) in [(1, -0.5), (2, 0.5)] {
++            let pos = middle + vec2(side * apart, 0.0);
++            h.input_mut().events.push(Event::Touch { device_id: egui::TouchDeviceId(0), id: egui::TouchId(id), phase, pos, force: None });
++        }
++        h.run_steps(1);
++    };
++    fingers(h, TouchPhase::Start, from);
++    for i in 1..=20 {
++        fingers(h, TouchPhase::Move, from + (to - from) * i as f32 / 20.0);
++    }
++    fingers(h, TouchPhase::End, to);
++    h.run_steps(60);
++}
++
++#[test]
++fn a_pinch_zooms_as_far_as_the_fingers_spread() {
++    let mut h = harness();
++    // The web's shorter wheel line must not make the fingers count for more.
++    h.ctx.options_mut(|o| o.input_options.line_scroll_speed = 8.0);
++    pinch(&mut h, 100.0, 200.0);
++    assert_eq!(zoom(&h), 200);
++    pinch(&mut h, 200.0, 100.0);
++    assert_eq!(zoom(&h), 100);
++}
 diff --git a/crates/ui-egui/tests/it/widgets.rs b/crates/ui-egui/tests/it/widgets.rs
 index 54c8f6ea..41d1c91c 100644
 --- a/crates/ui-egui/tests/it/widgets.rs

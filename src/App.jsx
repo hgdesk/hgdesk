@@ -45,6 +45,7 @@ import { when } from './이력/history.js'
 import Trash from './휴지통/Trash.jsx'
 import Band, { banded } from './공유/Band.jsx'
 import { Begin, End, Enter, Knocks, Panel, Waiting } from './공유/Boxes.jsx'
+import { useInvite } from './공유/link.js'
 import Rooms, { freshAll } from './공유/Rooms.jsx'
 import ShareBar from './공유/ShareBar.jsx'
 import { keyOf } from './공유/shares.js'
@@ -253,10 +254,11 @@ export default function App() {
   const ready = st.phase === 'ready' && (entered.current || ((!!draft || docs.length > 0 || bad.length > 0 || !st.scan) && !(st.scan && docs.length < Math.min(FIRST, st.scan.all))))
   useEffect(() => { entered.current = ready }, [ready])
   const [entering, setEntering] = useState(false) // 초대 번호를 넣는 창
+  const [invite, dropInvite] = useInvite() // 초대 주소로 온 것
   const enter = SHARE && <button onClick={() => setEntering(true)}>초대 번호 입력</button>
   const shareBoxes = SHARE && (
     <>
-      {entering && <Enter onClose={() => setEntering(false)} onDone={(no) => { setEntering(false); setSide('rooms'); setRoom(no); share.open(no) }} />}
+      {(entering || invite) && <Enter key={invite?.no} from={invite} onClose={() => { dropInvite(); setEntering(false) }} onDone={(no) => { dropInvite(); setEntering(false); setSide('rooms'); setRoom(no); share.open(no) }} />}
       {share.waiting && <Waiting no={share.waiting} onClose={() => share.setWaiting('')} />}
       <Knocks x={share} />
     </>
